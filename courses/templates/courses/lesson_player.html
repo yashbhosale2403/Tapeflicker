@@ -11,6 +11,15 @@
     border: 1px solid rgba(0,0,0,.08);
     box-shadow: 0 4px 20px rgba(0,0,0,.03);
   }
+  /* Display lives here, not inline, so the .hidden class can switch it off. */
+  .lp-video-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .lp-video-overlay.hidden {
+    display: none;
+  }
   .lp-btn-primary {
     display: inline-flex;
     align-items: center;
@@ -68,14 +77,14 @@
                 <div class="lp-card" style="overflow: hidden;">
                     <!-- Video Container -->
                     <div style="position: relative; width: 100%; aspect-ratio: 16/9; background: #000000;">
-                        <div id="video-loading" class="{% if not lesson.embed_url %}hidden{% endif %}" style="position: absolute; inset: 0; z-index: 10; background: linear-gradient(135deg, #1c2738 0%, #0d1522 100%); padding: 24px; display: flex; align-items: center; justify-content: center;">
+                        <div id="video-loading" class="lp-video-overlay {% if not lesson.embed_url %}hidden{% endif %}" style="position: absolute; inset: 0; z-index: 10; background: linear-gradient(135deg, #1c2738 0%, #0d1522 100%); padding: 24px;">
                             <div style="text-align: center;">
                                 <div style="width: 48px; height: 48px; margin: 0 auto 16px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.2); border-top-color: #0071E3; animation: spin 1s linear infinite;"></div>
                                 <p style="color: #ffffff; font-size: 14px; font-weight: 500; margin: 0;">Loading lesson video...</p>
                             </div>
                         </div>
 
-                        <div id="video-fallback" class="{% if lesson.embed_url %}hidden{% endif %}" style="position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.96); padding: 32px; display: flex; align-items: center; justify-content: center;">
+                        <div id="video-fallback" class="lp-video-overlay {% if lesson.embed_url %}hidden{% endif %}" style="position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.96); padding: 32px;">
                             <div style="text-align: center; max-width: 560px;">
                                 <h3 style="color: #ffffff; font-size: 20px; font-weight: 600; margin: 0 0 12px;">Unable to play this video inside the lesson</h3>
                                 <p style="color: rgba(255,255,255,0.7); font-size: 13.5px; margin: 0 0 20px;">This can happen when YouTube blocks embedding for this video.</p>
@@ -378,6 +387,9 @@
         });
     }
     window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+    // Reloading the iframe on retry may not fire the player's onReady again.
+    playerEl?.addEventListener('load', hideLoading);
 
     retryBtn?.addEventListener('click', () => {
         if (!playerEl) return;

@@ -76,7 +76,20 @@ def verify_firebase_token(request):
 
                 # Firebase is the identity provider. Create or reuse a Django
                 # account before attaching the required one-to-one profile.
-                user = User.objects.filter(email=email).first() if email else None
+                user = User.objects.filter(email__iexact=email).first() if email else None
+                if user is not None:
+                    # Anyone can register any address with Firebase, so only a
+                    # verified email proves ownership of an existing account.
+                    if decoded_token.get('email_verified') is not True:
+                        return JsonResponse({
+                            'status': 'error',
+                            'message': 'An account with this email already exists. Sign in with its username and password instead.',
+                        }, status=403)
+                    if hasattr(user, 'profile'):
+                        return JsonResponse({
+                            'status': 'error',
+                            'message': 'This email is already linked to a different sign-in. Please contact support.',
+                        }, status=409)
                 if user is None:
                     base_username = (email.split("@")[0] if email else f"firebase_{uid}")[:150]
                     username = base_username or f"firebase_{uid}"

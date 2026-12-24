@@ -185,7 +185,7 @@
         article.dataset.messageContent = (msg.content || '').toLowerCase();
         article.innerHTML = `
         <div class="flex items-start gap-3">
-            ${msg.avatar ? `<img src="${msg.avatar}" class="w-9 h-9 rounded-full object-cover">` : `<div class="w-9 h-9 rounded-full bg-gradient-to-tr from-accent-neon to-accent-purple flex items-center justify-center text-primary text-xs font-bold">${(msg.username || 'U').charAt(0).toUpperCase()}</div>`}
+            ${msg.avatar ? `<img src="${escapeHtml(msg.avatar)}" class="w-9 h-9 rounded-full object-cover">` : `<div class="w-9 h-9 rounded-full bg-gradient-to-tr from-accent-neon to-accent-purple flex items-center justify-center text-primary text-xs font-bold">${escapeHtml((msg.username || 'U').charAt(0).toUpperCase())}</div>`}
             <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
                     <p class="text-sm text-white font-semibold">${escapeHtml(msg.username)}</p>
@@ -199,8 +199,8 @@
                     <button class="react-btn text-xs text-muted hover:text-white" data-emoji="🔥">🔥</button>
                     <button class="react-btn text-xs text-muted hover:text-white" data-emoji="✅">✅</button>
                     <button class="reply-btn text-xs text-accent-cyan hover:underline">Reply</button>
-                    <button class="edit-btn text-xs text-muted hover:text-white">Edit</button>
-                    <button class="delete-btn text-xs text-red-300 hover:text-red-200">Delete</button>
+                    ${msg.user_id === {{ request.user.id }} ? `<button class="edit-btn text-xs text-muted hover:text-white">Edit</button>
+                    <button class="delete-btn text-xs text-red-300 hover:text-red-200">Delete</button>` : ``}
                     <button class="report-btn text-xs text-amber-300 hover:text-amber-200">Report</button>
                 </div>
                 <div class="reactions mt-2 text-xs text-white/80"></div>
@@ -298,7 +298,7 @@
             const el = document.querySelector(`[data-message-id="${data.payload.message_id}"]`);
             if (!el) return;
             const reactionsEl = el.querySelector('.reactions');
-            reactionsEl.innerHTML = Object.entries(data.payload.reactions).map(([emoji, count]) => `<span class="mr-2">${emoji} ${count}</span>`).join('');
+            reactionsEl.innerHTML = Object.entries(data.payload.reactions).map(([emoji, count]) => `<span class="mr-2">${escapeHtml(emoji)} ${count}</span>`).join('');
         }
     };
 

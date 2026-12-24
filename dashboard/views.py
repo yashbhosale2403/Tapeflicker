@@ -2,6 +2,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from courses.models import Enrollment, UserLessonProgress
 
+AVATAR_CHOICES = {f"/static/images/avatars/avatar_{n}.png" for n in range(1, 16)}
+
 @login_required(login_url='accounts:login')
 def dashboard_home(request):
     enrollments = Enrollment.objects.filter(user=request.user, is_active=True).select_related('course')
@@ -42,7 +44,8 @@ def settings_view(request):
         user.save()
         
         profile = user.profile
-        if avatar_url: profile.avatar_url = avatar_url
+        # Only gallery avatars can be chosen; anything else keeps the current one.
+        if avatar_url in AVATAR_CHOICES: profile.avatar_url = avatar_url
         profile.save()
         
         return redirect('dashboard:settings')

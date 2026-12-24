@@ -35,6 +35,7 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 # Application definition
 
 INSTALLED_APPS = [
+    'daphne',  # Must come first so runserver supports WebSockets
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -83,6 +84,8 @@ TEMPLATES = [
 WSGI_APPLICATION = 'tapeflicker_proj.wsgi.application'
 ASGI_APPLICATION = 'tapeflicker_proj.asgi.application'
 
+# In-memory messages only reach users on the same server process. Running more
+# than one process or instance needs a shared layer such as channels_redis.
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels.layers.InMemoryChannelLayer",
@@ -96,8 +99,7 @@ CHANNEL_LAYERS = {
 if os.environ.get("DATABASE_URL"):
     DATABASES = {
         'default': dj_database_url.config(
-            conn_max_age=600,
-            conn_health_checks=True,
+            conn_max_age=0,  # Persistent connections are not safe under ASGI
             ssl_require=True,
         )
     }
