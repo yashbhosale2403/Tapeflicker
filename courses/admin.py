@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Category, Course, Module, Lesson, LessonResource, Enrollment, UserLessonProgress, CourseAccess
+from .models import Certificate, Category, Course, Module, Lesson, LessonResource, Enrollment, UserLessonProgress, CourseAccess, LiveClass
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -41,6 +41,7 @@ class LessonAdmin(admin.ModelAdmin):
         'module',
         'title',
         'video_url',
+        'hosted_video',
         'duration',
         'order',
         'description',
@@ -61,6 +62,19 @@ class EnrollmentAdmin(admin.ModelAdmin):
     list_display = ('user', 'course', 'progress', 'is_active', 'enrolled_at')
     list_filter = ('is_active', 'course')
     search_fields = ('user__username', 'user__email', 'course__title')
+
+@admin.register(Certificate)
+class CertificateAdmin(admin.ModelAdmin):
+    list_display = ('number', 'user', 'course', 'issued_at')
+    list_filter = ('course',)
+    search_fields = ('number', 'user__username', 'user__email', 'user__first_name', 'user__last_name')
+    readonly_fields = ('number',)
+
+@admin.register(LiveClass)
+class LiveClassAdmin(admin.ModelAdmin):
+    list_display = ('title', 'course', 'starts_at', 'duration_minutes', 'is_cancelled')
+    list_filter = ('course', 'is_cancelled')
+    search_fields = ('title', 'course__title')
 
 @admin.register(UserLessonProgress)
 class UserLessonProgressAdmin(admin.ModelAdmin):

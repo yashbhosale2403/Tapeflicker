@@ -1,4 +1,5 @@
 from django.shortcuts import render, get_object_or_404
+from django.urls import reverse
 from courses.models import Course, Category
 from .models import Event, Testimonial, HeroSection, Stat, AboutPage, ContactMessage
 
@@ -20,7 +21,10 @@ def home(request):
                 'progress': e.progress
             })
             
+    devops_course = Course.objects.filter(slug='cloud-linux-devops', is_locked=False).first()
+
     context = {
+        'devops_course_url': reverse('courses:detail', args=[devops_course.id]) if devops_course else reverse('courses:list'),
         'featured_courses': featured_courses,
         'categories': categories,
         'upcoming_events': upcoming_events,

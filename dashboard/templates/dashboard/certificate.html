@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Certificate {{ certificate.number }} | Tapeflicker{% endblock %}
+
+{% block content %}
+{% if celebrate %}{% include "courses/_celebrate.html" with headline="Course complete!" detail="Here is your certificate" %}{% endif %}
+<style>
+  .cert-page { max-width: 1060px; margin: 0 auto; padding: 48px clamp(16px, 4vw, 44px) 80px; }
+  .cert-page canvas { display: block; width: 100%; aspect-ratio: 1188 / 840; background: #5558dd; border-radius: 14px; box-shadow: 0 24px 60px rgba(30,30,90,.22); }
+  .cert-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .cert-bar a.back { margin-right: auto; color: #0071E3; font-size: 14.5px; font-weight: 500; text-decoration: none; }
+  .cert-bar button { padding: 11px 22px; border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid #0071E3; background: #0071E3; color: #fff; }
+  .cert-bar button.plain { background: transparent; color: var(--text-main, #1D1D1F); border-color: rgba(128,128,128,.5); }
+  .cert-bar button:disabled { opacity: .55; cursor: wait; }
+  .cert-bar button:focus-visible { outline: 3px solid #ffc14d; outline-offset: 2px; }
+  .cert-note { margin: 20px 0 0; font-size: 14px; color: var(--text-muted, #6E6E73); }
+  .cert-note a { color: #0071E3; }
+  @page { size: A4 landscape; margin: 0; }
+  @media print {
+    body * { visibility: hidden !important; }
+    .cert-page canvas { visibility: visible !important; position: fixed; inset: 0; width: 297mm; height: 209.9mm; border-radius: 0; box-shadow: none; }
+    html, body { height: 209mm; overflow: hidden; }
+  }
+</style>
+<div class="cert-page">
+  <div class="cert-bar">
+    <a class="back" href="{% url 'dashboard:certificates' %}">← All certificates</a>
+    <button type="button" class="plain" id="cert-print" disabled>Print or save PDF</button>
+    <button type="button" id="cert-download" disabled>Download certificate</button>
+  </div>
+  <canvas id="certificate" data-certificate="{{ certificate.data_id }}" data-scale="2.5" role="img" aria-label="Certificate of completion number {{ certificate.number }}: {{ certificate.data.name }} finished {{ certificate.course.title }} on {{ certificate.data.date }}"></canvas>
+  {{ certificate.data|json_script:certificate.data_id }}
+  {% if certificate.user == request.user %}
+  <p class="cert-note">Name not right? <a href="{% url 'dashboard:settings' %}">Change it in Settings</a> and the certificate updates.</p>
+  {% endif %}
+</div>
+{% include "dashboard/_certificate_script.html" %}
+<script>
+  document.getElementById('certificate').addEventListener('drawn', (e) => {
+    const save = document.getElementById('cert-download'), print = document.getElementById('cert-print');
+    save.disabled = print.disabled = false;
+    print.onclick = () => window.print();
+    save.onclick = () => e.target.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Tapeflicker certificate {{ certificate.number }}.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    });
+  });
+</script>
+{% endblock %}

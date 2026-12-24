@@ -1,0 +1,26 @@
+<style>
+  .enroll-fx { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; padding: 24px; background: rgba(8,16,40,.88); backdrop-filter: blur(14px); color: #fff; animation: fx-in .25s ease both; }
+  .enroll-fx[hidden] { display: none; }
+  .enroll-fx strong { font-size: clamp(22px, 4vw, 32px); font-weight: 700; letter-spacing: -.02em; color: #fff; }
+  .enroll-fx small { font-size: 15px; color: rgba(255,255,255,.75); }
+  .fx-spinner { width: 76px; height: 76px; border-radius: 50%; border: 6px solid rgba(255,255,255,.18); border-top-color: #00B4FF; animation: fx-spin .8s linear infinite; }
+  .fx-done { pointer-events: none; animation: fx-out .5s ease 2.2s both; }
+  .fx-tick { width: 104px; height: 104px; animation: fx-pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+  .fx-tick path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: fx-draw .4s ease .35s forwards; }
+  .fx-text { display: flex; flex-direction: column; gap: 6px; animation: fx-rise .45s ease .45s both; }
+  .fx-bits { position: absolute; top: 45%; left: 50%; }
+  .fx-bits i { position: absolute; width: 10px; height: 16px; border-radius: 3px; opacity: 0; animation: fx-burst 1.4s cubic-bezier(.15,.7,.4,1) .4s; }
+  @keyframes fx-in { from { opacity: 0; } }
+  @keyframes fx-out { to { opacity: 0; visibility: hidden; } }
+  @keyframes fx-spin { to { transform: rotate(360deg); } }
+  @keyframes fx-pop { from { transform: scale(0); } }
+  @keyframes fx-draw { to { stroke-dashoffset: 0; } }
+  @keyframes fx-rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes fx-burst { 0% { opacity: 1; transform: translate(0,0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(540deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .fx-bits { display: none; }
+    .fx-tick, .fx-text { animation: none; }
+    .fx-tick path { animation: none; stroke-dashoffset: 0; }
+    .fx-spinner { animation-duration: 2.5s; }
+  }
+</style>

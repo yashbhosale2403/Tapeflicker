@@ -232,6 +232,7 @@
   }
 </style>
 
+{% include "courses/_enroll_animation.html" %}
 <div class="course-detail-wrapper">
     <div style="max-width: 1280px; margin: 0 auto; padding: clamp(30px, 4vw, 50px) clamp(18px, 4vw, 44px) clamp(50px, 7vw, 90px);">
         
@@ -259,15 +260,15 @@
             <!-- Left Column: Landscape Preview Image/Video Container -->
             <div>
                 <div style="position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--card-border, rgba(0,0,0,.08)); box-shadow: 0 16px 40px rgba(0,0,0,.12); aspect-ratio: 16/9; background: #1a2332;">
-                    {% if course.thumbnail %}
-                    <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" style="width: 100%; height: 100%; object-fit: cover;" />
+                    {% with cover=course.cover_url %}{% if cover %}
+                    <img src="{{ cover }}" alt="{{ course.title }}" style="width: 100%; height: 100%; object-fit: cover;" />
                     {% else %}
                     <div style="width: 100%; height: 100%; background: linear-gradient(135deg, #1c2738 0%, #0d1522 100%); display: flex; align-items: center; justify-content: center; position: relative;">
                         <span style="font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 600;">
                             PRO CURRICULUM
                         </span>
                     </div>
-                    {% endif %}
+                    {% endif %}{% endwith %}
                     
                     <!-- Play Button Overlay -->
                     {% if is_enrolled or first_preview_lesson %}
@@ -336,7 +337,7 @@
                         </svg>
                     </a>
                     {% elif course.is_free %}
-                    <form action="{% url 'courses:enroll_free' course.id %}" method="POST" style="width: 100%; margin: 0;">
+                    <form id="enroll-form" action="{% url 'courses:enroll_free' course.id %}" method="POST" style="width: 100%; margin: 0;">
                         {% csrf_token %}
                         <button type="submit" class="btn-enroll-primary">
                             <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path></svg>
@@ -373,6 +374,8 @@
         <div class="detail-grid">
             <!-- Left Main Column -->
             <div>
+                {% include 'courses/_live_classes.html' %}
+
                 <!-- Segmented Apple-style Tabs Navigation -->
                 <div class="segmented-tabs-container">
                     <button onclick="switchTab('syllabus')" id="tab-btn-syllabus" class="tab-btn-apple active">
@@ -392,7 +395,7 @@
                     <div class="course-module-card">
                         <div class="module-header">
                             <h4 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--text-main, #1D1D1F);">{{ forloop.counter }}. {{ module.title }}</h4>
-                            <span style="font-size: 11px; color: var(--text-dim, #86868B); font-family: ui-monospace, monospace; background: rgba(0,0,0,0.03); border: 1px solid var(--card-border, rgba(0,0,0,.08)); padding: 3px 10px; border-radius: 999px;">{{ module.lessons.all.count }} lessons</span>
+                            <span style="font-size: 11px; color: var(--text-dim, #86868B); font-family: ui-monospace, monospace; background: rgba(0,0,0,0.03); border: 1px solid var(--card-border, rgba(0,0,0,.08)); padding: 3px 10px; border-radius: 999px;">{% if is_enrolled %}<span style="font-weight: 600; color: {% if module.done_percent == 100 %}#1F9D45{% else %}#0071E3{% endif %};">{{ module.done_percent }}%</span> · {% endif %}{{ module.lessons.all.count }} lesson{{ module.lessons.all.count|pluralize }}</span>
                         </div>
                         <div style="padding: 12px;">
                             {% for lesson in module.lessons.all %}

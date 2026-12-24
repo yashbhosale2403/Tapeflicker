@@ -1,0 +1,68 @@
+{% if live_classes or class_recordings %}
+<style>
+  .lc-section { margin-bottom: 36px; }
+  .lc-section h2 { font-size: 20px; font-weight: 600; color: var(--text-main, #1D1D1F); margin: 0 0 14px; }
+  .lc-card {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px 22px; margin-bottom: 12px; border-radius: 18px;
+    background: var(--card-bg, #ffffff); border: 1px solid var(--card-border, rgba(0,0,0,.08));
+    box-shadow: 0 4px 20px rgba(0,0,0,.03);
+  }
+  .lc-info { flex: 1; min-width: min(100%, 220px); overflow-wrap: anywhere; }
+  .lc-title { font-size: 16px; font-weight: 600; color: var(--text-main, #1D1D1F); margin: 0 0 4px; }
+  .lc-meta { font-size: 13px; color: var(--text-muted, #6E6E73); margin: 0; }
+  .lc-desc { font-size: 13px; color: var(--text-muted, #6E6E73); margin: 6px 0 0; white-space: pre-line; }
+  .lc-btn {
+    display: inline-flex; align-items: center; justify-content: center; padding: 11px 24px;
+    border-radius: 999px; background: #0071E3; color: #ffffff !important;
+    font-size: 13.5px; font-weight: 600; text-decoration: none !important;
+  }
+  .lc-btn:hover { background: #0058B0; }
+  .lc-note { font-size: 12.5px; font-weight: 500; color: var(--text-muted, #6E6E73); }
+  .lc-cancelled { color: #D70015; }
+</style>
+{% endif %}
+{% if live_classes %}
+<section class="lc-section" id="live-classes">
+    <h2>Live Classes</h2>
+    {% for live in live_classes %}
+    <div class="lc-card"{% if not live.is_cancelled and not live.can_join %} data-opens-in="{{ live.seconds_until_join|stringformat:'d' }}"{% endif %}>
+        <div class="lc-info">
+            <h3 class="lc-title">{{ live.title }}</h3>
+            <p class="lc-meta">{% if show_course %}{{ live.course.title }} · {% endif %}{{ live.local_starts_at|date:"D, d M Y, g:i A" }} IST · {{ live.duration_minutes }} min</p>
+            {% if live.description %}<p class="lc-desc">{{ live.description }}</p>{% endif %}
+        </div>
+        {% if live.is_cancelled %}
+        <span class="lc-note lc-cancelled">Cancelled</span>
+        {% elif live.can_join %}
+        <a class="lc-btn" href="{% url 'courses:join_live_class' live.id %}" target="_blank" rel="noopener">Join Live Class</a>
+        {% else %}
+        <span class="lc-note">Join opens 10 minutes before</span>
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+<script>
+    // Reload when the next class opens, so waiting students see the Join button.
+    // The delay comes from the server, so a wrong device clock doesn't matter.
+    (() => {
+        const waits = [...document.querySelectorAll('[data-opens-in]')].map((el) => Number(el.dataset.opensIn));
+        const next = Math.min(...waits);
+        if (next < 86400) setTimeout(() => location.reload(), (next + 2) * 1000);
+    })();
+</script>
+{% endif %}
+{% if class_recordings %}
+<section class="lc-section" id="class-recordings">
+    <h2>Class Recordings</h2>
+    {% for live in class_recordings %}
+    <div class="lc-card">
+        <div class="lc-info">
+            <h3 class="lc-title">{{ live.title }}</h3>
+            <p class="lc-meta">{{ live.local_starts_at|date:"d M Y" }}</p>
+        </div>
+        <a class="lc-btn" href="{{ live.recording_url }}" target="_blank" rel="noopener">Watch Recording</a>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}

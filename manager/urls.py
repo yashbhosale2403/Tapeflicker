@@ -28,6 +28,12 @@ urlpatterns = [
     path('events/<int:pk>/edit/', views.event_update, name='event_update'),
     path('events/<int:pk>/delete/', views.event_delete, name='event_delete'),
     
+    # Live classes
+    path('live-classes/', views.live_class_list, name='live_class_list'),
+    path('live-classes/new/', views.live_class_create, name='live_class_create'),
+    path('live-classes/<int:pk>/edit/', views.live_class_update, name='live_class_update'),
+    path('live-classes/<int:pk>/delete/', views.live_class_delete, name='live_class_delete'),
+
     # Students
     path('students/', views.student_list, name='student_list'),
     

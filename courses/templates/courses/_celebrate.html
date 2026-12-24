@@ -1,0 +1,14 @@
+{# Tick and confetti that fade away by themselves. Needs headline and detail. #}
+{% include "courses/_celebrate_style.html" %}
+<div class="enroll-fx fx-done" role="status">
+  <div class="fx-bits" aria-hidden="true">
+    <i style="--x:-210px;--y:-150px;background:#FFB020"></i><i style="--x:-130px;--y:-220px;background:#00B4FF"></i>
+    <i style="--x:-30px;--y:-250px;background:#34C759"></i><i style="--x:70px;--y:-235px;background:#FF6B2C"></i>
+    <i style="--x:160px;--y:-190px;background:#8B5CF6"></i><i style="--x:220px;--y:-90px;background:#FFB020"></i>
+    <i style="--x:-240px;--y:-30px;background:#34C759"></i><i style="--x:235px;--y:40px;background:#00B4FF"></i>
+    <i style="--x:-190px;--y:110px;background:#8B5CF6"></i><i style="--x:180px;--y:140px;background:#FF6B2C"></i>
+    <i style="--x:-80px;--y:190px;background:#00B4FF"></i><i style="--x:75px;--y:195px;background:#FFB020"></i>
+  </div>
+  <svg class="fx-tick" viewBox="0 0 52 52" fill="none" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#34C759"/><path d="M15 27l8 8 15-17" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="fx-text"><strong>{{ headline }}</strong><small>{{ detail }}</small></div>
+</div>

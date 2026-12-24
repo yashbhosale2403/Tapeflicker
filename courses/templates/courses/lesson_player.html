@@ -84,16 +84,18 @@
                             </div>
                         </div>
 
-                        <div id="video-fallback" class="lp-video-overlay {% if lesson.embed_url %}hidden{% endif %}" style="position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.96); padding: 32px;">
+                        <div id="video-fallback" class="lp-video-overlay {% if lesson.embed_url or lesson.hosted_video %}hidden{% endif %}" style="position: absolute; inset: 0; z-index: 20; background: rgba(15, 23, 42, 0.96); padding: 32px;">
                             <div style="text-align: center; max-width: 560px;">
                                 <h3 style="color: #ffffff; font-size: 20px; font-weight: 600; margin: 0 0 12px;">Unable to play this video inside the lesson</h3>
-                                <p style="color: rgba(255,255,255,0.7); font-size: 13.5px; margin: 0 0 20px;">This can happen when YouTube blocks embedding for this video.</p>
+                                <p style="color: rgba(255,255,255,0.7); font-size: 13.5px; margin: 0 0 20px;">{% if lesson.hosted_video %}Check your internet connection, then press Retry.{% else %}This can happen when YouTube blocks embedding for this video.{% endif %}</p>
+                                {% if not lesson.hosted_video %}
                                 <div style="text-align: left; font-size: 12.5px; color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 16px; margin-bottom: 20px;">
                                     <p style="margin: 0 0 4px; font-weight: 600; color: #fff;">Possible reasons:</p>
                                     <p style="margin: 2px 0;">- Embedding disabled by uploader</p>
                                     <p style="margin: 2px 0;">- Restricted or private video</p>
                                     <p style="margin: 2px 0;">- Age-restricted content</p>
                                 </div>
+                                {% endif %}
                                 <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;">
                                     <button id="retry-video-btn" type="button" class="lp-btn-outline" style="background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.2);">Retry</button>
                                     {% if lesson.youtube_watch_url %}
@@ -104,7 +106,18 @@
                                 </div>
                             </div>
                         </div>
-                        {% if lesson.embed_url %}
+                        {% if lesson.hosted_video %}
+                        <video
+                            id="hosted-player"
+                            style="position: absolute; inset: 0; width: 100%; height: 100%;"
+                            src="{{ lesson.hosted_video_url }}"
+                            {% if lesson.hosted_poster_url %}poster="{{ lesson.hosted_poster_url }}"{% endif %}
+                            title="{{ lesson.title }}"
+                            preload="metadata"
+                            controls
+                            playsinline
+                        ></video>
+                        {% elif lesson.embed_url %}
                         <iframe
                             id="lesson-player"
                             style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;"
@@ -136,11 +149,11 @@
                                 <div style="width: 100%; height: 6px; background: rgba(0,0,0,.08); border-radius: 999px; overflow: hidden; margin-bottom: 8px;">
                                     <div id="learning-progress-bar" style="height: 100%; background: #0071E3; border-radius: 999px; transition: width .5s ease; width: {{ progress_percent }}%;"></div>
                                 </div>
-                                <p style="font-size: 13px; color: #1D1D1F; font-weight: 500; margin: 0;"><span id="learning-progress-percent">{{ progress_percent }}</span>% complete ({{ completed_count }}/{{ total_lessons }} lessons)</p>
+                                <p style="font-size: 13px; color: #1D1D1F; font-weight: 500; margin: 0;"><span id="learning-progress-percent">{{ progress_percent }}</span>% complete (<span id="learning-progress-count">{{ completed_count }}</span>/{{ total_lessons }} lessons)</p>
                             </div>
                             <div style="background: #F9F9FB; border: 1px solid rgba(0,0,0,.06); border-radius: 14px; padding: 16px;">
                                 <p style="font-size: 11px; color: #86868B; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; margin: 0 0 8px; font-family: ui-monospace, monospace;">Duration</p>
-                                <p style="font-size: 13.5px; color: #1D1D1F; font-weight: 500; margin: 0;">{{ lesson.duration }} | {% if lesson.is_preview %}Preview Lesson{% else %}Enrolled Access{% endif %}</p>
+                                <p style="font-size: 13.5px; color: #1D1D1F; font-weight: 500; margin: 0;">{{ lesson.duration }} | {% if course.is_free and lesson.is_preview %}Free Lesson{% elif lesson.is_preview %}Preview Lesson{% else %}Enrolled Access{% endif %}</p>
                                 {% if user_progress and user_progress.watched_seconds %}
                                 <p style="font-size: 12px; color: #86868B; margin: 4px 0 0;">Saved watch time: {{ user_progress.watched_seconds }}s</p>
                                 {% endif %}
@@ -216,26 +229,26 @@
                     </div>
                     <div style="overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
                         {% for module in modules %}
-                        <details style="border-radius: 12px; border: 1px solid rgba(0,0,0,.08); background: #F9F9FB; overflow: hidden;" {% if lesson.module.id == module.id %}open{% endif %}>
+                        <details data-module style="border-radius: 12px; border: 1px solid rgba(0,0,0,.08); background: #F9F9FB; overflow: hidden;" {% if lesson.module.id == module.id %}open{% endif %}>
                             <summary style="cursor: pointer; list-style: none; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 600; color: #1D1D1F;">
                                 <span>{{ module.title }}</span>
-                                <span style="font-size: 11px; color: #86868B; font-weight: 400;">{{ module.lessons.count }} lessons</span>
+                                <span style="font-size: 11px; color: #86868B; font-weight: 400; flex-shrink: 0; margin-left: 12px;">{% if request.user.is_authenticated %}<span data-module-percent style="font-weight: 600; color: {% if module.done_percent == 100 %}#1F9D45{% else %}#0071E3{% endif %};">{{ module.done_percent }}%</span> · {% endif %}{{ module.lessons.all|length }} lesson{{ module.lessons.all|length|pluralize }}</span>
                             </summary>
                             <div style="padding: 8px; border-top: 1px solid rgba(0,0,0,.06); background: #ffffff; display: flex; flex-direction: column; gap: 4px;">
                                 {% for item in module.lessons.all %}
                                 {% if enrollment or item.is_preview %}
                                 <a href="{% url 'courses:lesson_player' item.id %}" style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; text-decoration: none; transition: background .15s ease; background: {% if item.id == lesson.id %}rgba(0,113,227,0.08){% else %}transparent{% endif %}; border: 1px solid {% if item.id == lesson.id %}rgba(0,113,227,0.2){% else %}transparent{% endif %};">
-                                    <span style="width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; background: {% if item.id in completed_lesson_ids %}#34C759{% elif item.id == lesson.id %}#0071E3{% else %}rgba(0,0,0,0.08){% endif %}; color: #ffffff;">
+                                    <span data-lesson="{{ item.id }}"{% if item.id in completed_lesson_ids %} data-done{% endif %} style="width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; background: {% if item.id in completed_lesson_ids %}#34C759{% elif item.id == lesson.id %}#0071E3{% else %}rgba(0,0,0,0.08){% endif %}; color: #ffffff;">
                                         {% if item.id in completed_lesson_ids %}✓{% else %}▶{% endif %}
                                     </span>
                                     <span style="font-size: 12.5px; font-weight: {% if item.id == lesson.id %}600{% else %}400{% endif %}; color: {% if item.id == lesson.id %}#0071E3{% else %}#1D1D1F{% endif %}; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ item.title }}</span>
-                                    {% if item.is_preview %}
+                                    {% if item.is_preview and not course.is_free %}
                                     <span style="font-size: 10px; color: #0071E3; font-weight: 600;">Preview</span>
                                     {% endif %}
                                 </a>
                                 {% else %}
                                 <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; opacity: 0.6; select-none;">
-                                    <span style="width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; background: rgba(0,0,0,0.06); color: #86868B;">
+                                    <span data-lesson="{{ item.id }}" style="width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; background: rgba(0,0,0,0.06); color: #86868B;">
                                         🔒
                                     </span>
                                     <span style="font-size: 12.5px; color: #86868B; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ item.title }}</span>
@@ -265,7 +278,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="https://www.youtube.com/iframe_api"></script>
+{% if not lesson.hosted_video %}<script src="https://www.youtube.com/iframe_api"></script>{% endif %}
 <script>
     const lessonId = {{ lesson.id }};
     const nextLessonHref = `{% if next_lesson %}{% url 'courses:lesson_player' next_lesson.id %}{% endif %}`;
@@ -314,6 +327,27 @@
         if (text) text.textContent = progress;
     }
 
+    // This lesson is finished: tick it and update the numbers without a reload
+    function lessonDone() {
+        const tick = document.querySelector('[data-lesson="{{ lesson.id }}"]');
+        if (!tick || 'done' in tick.dataset) return;
+        tick.dataset.done = '';
+        tick.style.background = '#34C759';
+        tick.textContent = '✓';
+        const module = tick.closest('[data-module]');
+        const percent = module.querySelector('[data-module-percent]');
+        const value = Math.floor(module.querySelectorAll('[data-done]').length * 100 / module.querySelectorAll('[data-lesson]').length);
+        percent.textContent = `${value}%`;
+        if (value === 100) percent.style.color = '#1F9D45';
+        const count = document.getElementById('learning-progress-count');
+        if (count) count.textContent = Number(count.textContent) + 1;
+        const btn = document.getElementById('mark-complete-btn');
+        if (btn) {
+            btn.classList.add('!border-green-500', '!text-green-600', '!bg-green-50');
+            btn.textContent = 'Completed ✓';
+        }
+    }
+
     async function sendProgress(payload) {
         if (!isAuthenticated) return null;
         const response = await fetch(trackUrl, {
@@ -327,6 +361,12 @@
         if (response.ok) {
             const data = await response.json();
             updateProgressUI(data.progress || 0);
+            if (data.completed) lessonDone();
+            // The course is finished: show the certificate instead of the next lesson
+            if (data.certificate_url) {
+                window.location.href = data.certificate_url;
+                return new Promise(() => {});
+            }
             return data;
         }
         return null;
@@ -406,6 +446,46 @@
         }
     });
 
+    // Videos hosted on this site use the browser's own player instead of YouTube's.
+    const hostedEl = document.getElementById('hosted-player');
+    if (hostedEl) {
+        let lastSent = 0;
+        const sendPosition = () => {
+            lastSent = Date.now();
+            return sendProgress({
+                watched_seconds: Math.max(initialWatched, Math.floor(hostedEl.currentTime)),
+                completed: false
+            });
+        };
+        const resume = () => {
+            // Someone who had already reached the end starts again from the beginning.
+            if (initialWatched > 0 && initialWatched < hostedEl.duration - 5) {
+                hostedEl.currentTime = initialWatched;
+            }
+        };
+        if (hostedEl.readyState >= 1) resume();
+        else hostedEl.addEventListener('loadedmetadata', resume, { once: true });
+        hostedEl.addEventListener('timeupdate', () => {
+            if (!hostedEl.paused && Date.now() - lastSent > 10000) sendPosition();
+        });
+        hostedEl.addEventListener('pause', () => {
+            if (!hostedEl.ended) sendPosition();
+        });
+        hostedEl.addEventListener('ended', async () => {
+            try {
+                await sendProgress({ watched_seconds: Math.floor(hostedEl.duration || 0), completed: true });
+            } catch (error) {
+                console.error('Could not save progress:', error);
+            }
+            if (nextLessonHref) setTimeout(() => window.location.href = nextLessonHref, 900);
+        });
+        hostedEl.addEventListener('error', showVideoFallback);
+        retryBtn?.addEventListener('click', () => {
+            fallbackEl?.classList.add('hidden');
+            hostedEl.load();
+        });
+    }
+
     document.getElementById('mark-complete-btn')?.addEventListener('click', async (e) => {
         e.preventDefault();
         if (!isAuthenticated) {
@@ -421,9 +501,9 @@
         btn.disabled = false;
         if (!response.ok) return;
         const data = await response.json();
-        btn.classList.add('!border-green-500', '!text-green-600', '!bg-green-50');
-        btn.textContent = 'Completed ✓';
+        lessonDone();
         updateProgressUI(data.progress || 0);
+        if (data.certificate_url) window.location.href = data.certificate_url;
     });
 </script>
 {% endblock %}

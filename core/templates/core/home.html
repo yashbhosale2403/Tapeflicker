@@ -364,13 +364,11 @@ window.stopProp = function(e) {
           <video
             id="demo-video"
             controls
-            autoplay
             playsinline
             preload="metadata"
             style="width: 100%; height: 100%; object-fit: cover;"
           >
-            <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" type="video/mp4">
-            <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" type="video/mp4">
+            <source src="{% endverbatim %}{% static 'videos/tapeflicker_demo.mp4' %}{% verbatim %}" type="video/mp4">
             Your browser does not support the video tag.
           </video>
         </div>
@@ -393,7 +391,7 @@ const COURSES = [
   { track: "AI & Data", level: "Advanced", title: "Deep Learning in Production", blurb: "Train, evaluate and ship models that survive traffic.", hours: "22h", format: "Cohort + labs", tint: "#3A2C36" },
   { track: "Development", level: "Intermediate", title: "Full-Stack Web Engineering", blurb: "Frontend, APIs and data modelling as one system.", hours: "30h", format: "Project track", tint: "#243544" },
   { track: "Development", level: "Beginner", title: "API Design & Backend Craft", blurb: "Contracts, auth, versioning and painless scaling.", hours: "14h", format: "Self-paced", tint: "#33303F" },
-  { track: "Cloud & DevOps", level: "Intermediate", title: "Cloud, Linux & DevOps", blurb: "Provision, observe and recover production systems.", hours: "26h", format: "Project track", tint: "#2C3A3F" },
+  { track: "Cloud & DevOps", level: "Beginner", title: "Cloud, Linux & DevOps", blurb: "From your first Linux command to a live app, taught by Flick. Free.", hours: "32 min", format: "16 short videos", tint: "#2C3A3F", url: "{% endverbatim %}{{ devops_course_url }}{% verbatim %}" },
   { track: "Design", level: "Beginner", title: "UI/UX for Engineers", blurb: "Interfaces that ship: hierarchy, states, handoff.", hours: "12h", format: "Self-paced", tint: "#3B2F3B" },
 ];
 const FILTERS = ["All", "Cybersecurity", "AI & Data", "Development", "Cloud & DevOps", "Design"];
@@ -696,7 +694,7 @@ class Component extends DCLogic {
       courses: list.map(c => ({
         ...c,
         tintClass: "tf-tint-" + (c.tint || "").replace("#", ""),
-        go: () => { window.location.href = '/courses/'; },
+        go: () => { window.location.href = c.url || '/courses/'; },
       })),
       noResults: list.length === 0,
       pillars: PILLARS.map((p, i) => ({

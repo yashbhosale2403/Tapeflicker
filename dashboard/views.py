@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from courses.models import Enrollment, UserLessonProgress
+from django.http import Http404
+from courses.models import Certificate, Enrollment, LiveClass, UserLessonProgress
 
 AVATAR_CHOICES = {f"/static/images/avatars/avatar_{n}.png" for n in range(1, 16)}
 
@@ -15,7 +16,12 @@ def dashboard_home(request):
     # Continue Learning (Last accessed active course)
     continue_learning = enrollments.order_by('-last_accessed_at').first()
     
+    live_classes = LiveClass.current(
+        course__enrollments__user=request.user, course__enrollments__is_active=True
+    )
+
     return render(request, 'dashboard/index.html', {
+        'live_classes': live_classes[:6],
         'enrollments': enrollments,
         'in_progress_courses': in_progress_courses,
         'completed_courses_list': enrollments.filter(progress=100),
@@ -25,11 +31,25 @@ def dashboard_home(request):
 
 @login_required(login_url='accounts:login')
 def certificates_view(request):
-    completed_enrollments = Enrollment.objects.filter(user=request.user, is_active=True, progress=100).select_related('course')
+    # Courses finished before certificates were recorded
+    for enrollment in Enrollment.objects.filter(
+        user=request.user, is_active=True, progress=100
+    ).exclude(course__certificates__user=request.user).select_related('course'):
+        Certificate.issue(request.user, enrollment.course)
     return render(request, 'dashboard/certificates.html', {
-        'completed_enrollments': completed_enrollments,
+        'certificates': Certificate.objects.filter(user=request.user).select_related('course', 'user'),
         'title': 'Certificates'
     })
+
+@login_required(login_url='accounts:login')
+def certificate_view(request, number):
+    certificate = get_object_or_404(Certificate.objects.select_related('course', 'user'), number=number.upper())
+    if certificate.user != request.user and not request.user.is_staff:
+        raise Http404
+    celebrate = request.session.get('new_certificate') == certificate.number
+    if celebrate:
+        del request.session['new_certificate']
+    return render(request, 'dashboard/certificate.html', {'certificate': certificate, 'celebrate': celebrate})
 
 @login_required(login_url='accounts:login')
 def settings_view(request):

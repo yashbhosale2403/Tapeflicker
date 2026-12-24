@@ -35,14 +35,14 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
 # Application definition
 
 INSTALLED_APPS = [
-    'daphne',  # Must come first so runserver supports WebSockets
+    'core',  # First, because it adjusts the runserver command
+    'daphne',  # Must come before staticfiles so runserver supports WebSockets
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'core',
     'accounts',
     'courses',
     'dashboard',
@@ -141,6 +141,10 @@ TIME_ZONE = 'UTC'
 USE_I18N = True
 
 USE_TZ = True
+
+# Live classes are scheduled and shown in this time zone. The rest of the site
+# uses TIME_ZONE; changing that would shift the times of existing events.
+LIVE_CLASS_TIME_ZONE = 'Asia/Kolkata'
 
 
 # Static files (CSS, JavaScript, Images)

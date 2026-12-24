@@ -6,11 +6,11 @@ from django.urls import reverse
 from django.utils import timezone
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
-from courses.models import Course, Enrollment, Module, Lesson, LessonResource
+from courses.models import Course, Enrollment, Module, Lesson, LessonResource, LiveClass
 from core.models import Event, ContactMessage
 from chat.models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReport, ChatModerationLog
 from django.contrib.auth import get_user_model
-from .forms import CourseForm, EventForm, ModuleForm, LessonForm, LessonResourceForm
+from .forms import CourseForm, EventForm, ModuleForm, LessonForm, LessonResourceForm, LiveClassForm
 
 User = get_user_model()
 from .models import AuditLog, AffiliateRecord, SupportTicket
@@ -328,6 +328,48 @@ def event_delete(request, pk):
         messages.success(request, 'Event deleted successfully.')
         return redirect('manager:event_list')
     return render(request, 'manager/confirm_delete.html', {'object': event, 'cancel_url': 'manager:event_list'})
+
+# ================= LIVE CLASSES =================
+
+@staff_member_required
+def live_class_list(request):
+    upcoming = LiveClass.current()
+    past = LiveClass.objects.exclude(pk__in=[c.pk for c in upcoming]).select_related('course').order_by('-starts_at')
+    return render(request, 'manager/live_classes_list.html', {
+        'groups': [('Upcoming', upcoming), ('Past', past)],
+    })
+
+@staff_member_required
+def live_class_create(request):
+    form = LiveClassForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Live class scheduled.')
+        return redirect('manager:live_class_list')
+    return render(request, 'manager/live_class_form.html', {
+        'form': form, 'title': 'Schedule Live Class', 'has_courses': Course.objects.exists(),
+    })
+
+@staff_member_required
+def live_class_update(request, pk):
+    live_class = get_object_or_404(LiveClass, pk=pk)
+    form = LiveClassForm(request.POST or None, instance=live_class)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Live class updated.')
+        return redirect('manager:live_class_list')
+    return render(request, 'manager/live_class_form.html', {
+        'form': form, 'title': 'Edit Live Class', 'has_courses': True,
+    })
+
+@staff_member_required
+def live_class_delete(request, pk):
+    live_class = get_object_or_404(LiveClass, pk=pk)
+    if request.method == 'POST':
+        live_class.delete()
+        messages.success(request, 'Live class deleted.')
+        return redirect('manager:live_class_list')
+    return render(request, 'manager/confirm_delete.html', {'object': live_class, 'cancel_url': 'manager:live_class_list'})
 
 # ================= CONTACT MESSAGES =================
 

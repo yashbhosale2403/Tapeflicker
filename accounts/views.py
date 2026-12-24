@@ -3,6 +3,8 @@ from django.contrib.auth import login, logout, authenticate
 from django.http import JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from tapeflicker_proj.decorators import ratelimit
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 import json
 import firebase_admin
 from firebase_admin import auth
@@ -12,6 +14,13 @@ import os
 
 # Ensure Firebase is initialized
 import config.firebase
+
+def _next_url(request):
+    """Where to go after signing in: ?next= if it is a page on this site, else the dashboard."""
+    url = request.GET.get('next', '')
+    if url_has_allowed_host_and_scheme(url, {request.get_host()}, require_https=request.is_secure()):
+        return url
+    return reverse('dashboard:home')
 
 @ensure_csrf_cookie
 @ratelimit('login', limit=5, period=60)
@@ -32,14 +41,14 @@ def login_view(request):
             return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
     if request.user.is_authenticated:
-        return redirect('dashboard:home')
-    return render(request, 'accounts/login.html')
+        return redirect(_next_url(request))
+    return render(request, 'accounts/login.html', {'next_url': _next_url(request)})
 
 @ensure_csrf_cookie
 def signup_view(request):
     if request.user.is_authenticated:
-        return redirect('dashboard:home')
-    return render(request, 'accounts/signup.html')
+        return redirect(_next_url(request))
+    return render(request, 'accounts/signup.html', {'next_url': _next_url(request)})
 
 def logout_view(request):
     logout(request)

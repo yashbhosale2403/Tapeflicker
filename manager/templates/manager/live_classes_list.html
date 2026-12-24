@@ -1,0 +1,53 @@
+{% extends 'manager/base.html' %}
+
+{% block header_title %}Live Classes{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4 mb-8">
+    <p class="text-sm text-mainmuted">Only enrolled students can join. All times are IST.</p>
+    <a href="{% url 'manager:live_class_create' %}" class="main-btn-primary">Schedule Live Class</a>
+</div>
+
+{% for heading, classes in groups %}
+<h2 class="text-sm font-bold text-white mb-3">{{ heading }}</h2>
+<div class="glass-panel rounded-xl overflow-x-auto mb-8">
+    <table class="w-full text-left border-collapse">
+        <thead>
+            <tr class="border-b border-mainborder text-xs font-semibold text-mainmuted uppercase tracking-wider">
+                <th class="py-4 px-4">Class</th>
+                <th class="py-4 px-4">Date &amp; Time (IST)</th>
+                <th class="py-4 px-4">Status</th>
+                <th class="py-4 px-4 text-right">Actions</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-mainborder">
+            {% for live in classes %}
+            <tr>
+                <td class="py-4 px-4 text-sm">
+                    <div class="font-medium text-white">{{ live.title }}</div>
+                    <div class="text-xs text-mainmuted">{{ live.course.title }}</div>
+                </td>
+                <td class="py-4 px-4 text-sm text-maintext whitespace-nowrap">{{ live.local_starts_at|date:"D, d M Y, g:i A" }}<div class="text-xs text-mainmuted">{{ live.duration_minutes }} min</div></td>
+                <td class="py-4 px-4 text-sm whitespace-nowrap">
+                    {% if live.is_cancelled %}<span class="text-red-500">Cancelled</span>
+                    {% elif live.can_join %}<span class="font-semibold text-green-600">Open to join</span>
+                    {% elif not live.is_over %}<span class="text-maintext">Scheduled</span>
+                    {% elif live.recording_url %}<span class="text-maintext">Recording added</span>
+                    {% else %}<span class="text-mainmuted">No recording yet</span>{% endif %}
+                </td>
+                <td class="py-4 px-4 text-sm text-right whitespace-nowrap">
+                    {% if not live.is_over and not live.is_cancelled %}
+                    <a href="{{ live.meeting_url }}" target="_blank" rel="noopener" class="text-mainblue hover:underline">Start meeting</a>
+                    {% endif %}
+                    <a href="{% url 'manager:live_class_update' live.id %}" class="text-maintext hover:underline ml-4">{% if live.is_over and not live.recording_url and not live.is_cancelled %}Add recording{% else %}Edit{% endif %}</a>
+                    <a href="{% url 'manager:live_class_delete' live.id %}" class="text-red-500 hover:underline ml-4">Delete</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="py-10 text-center text-sm text-mainmuted">No {{ heading|lower }} live classes.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endfor %}
+{% endblock %}

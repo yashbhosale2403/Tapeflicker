@@ -36,7 +36,7 @@
                     <div>
                         <p class="text-white text-sm font-semibold">{{ lesson.order }}. {{ lesson.title }}</p>
                         <p class="text-xs text-mainmuted mt-1">
-                            ID: {{ lesson.youtube_video_id|default:"N/A" }} | {{ lesson.duration }}
+                            {% if lesson.hosted_video %}{{ lesson.hosted_video }}{% else %}ID: {{ lesson.youtube_video_id|default:"N/A" }}{% endif %} | {{ lesson.duration }}
                             {% if lesson.is_preview %} | Preview{% endif %}
                             {% if not lesson.is_published %} | Draft{% endif %}
                         </p>

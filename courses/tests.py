@@ -1,7 +1,13 @@
+from datetime import datetime, timedelta, timezone as dt_timezone
+
+from django.core.cache import cache
+from django.contrib.staticfiles import finders
+from django.core.exceptions import ValidationError
 from django.test import TestCase, Client
+from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from .models import Course, Category, Module, Lesson, Enrollment
+from .models import Course, Category, Module, Lesson, Enrollment, LiveClass
 
 User = get_user_model()
 
@@ -65,3 +71,224 @@ class LessonAccessTestCase(TestCase):
         self.assertEqual(response.status_code, 302)
         expected_url = f"{reverse('courses:detail', args=[self.course.id])}?locked=1"
         self.assertRedirects(response, expected_url)
+
+
+class LiveClassTests(TestCase):
+    MEETING = 'https://meet.google.com/abc-defg-hij'
+    RECORDING = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+
+    def setUp(self):
+        self.course = Course.objects.create(title='Course', slug='course', instructor='T', price=10)
+        self.student = User.objects.create_user('student', password='password')
+        self.outsider = User.objects.create_user('outsider', password='password')
+        self.staff = User.objects.create_user('staff', password='password', is_staff=True)
+        self.enrollment = Enrollment.objects.create(user=self.student, course=self.course)
+
+    def make(self, minutes=0, **extra):
+        return LiveClass.objects.create(**{
+            'course': self.course, 'title': 'Intro Session', 'meeting_url': self.MEETING,
+            'starts_at': timezone.now() + timedelta(minutes=minutes), **extra,
+        })
+
+    def join(self, live, user=None):
+        if user:
+            self.client.force_login(user)
+        return self.client.get(reverse('courses:join_live_class', args=[live.id]))
+
+    def form_data(self, **extra):
+        return {
+            'course': self.course.id, 'title': 'Evening class', 'starts_at': '2099-01-10T18:00',
+            'duration_minutes': 60, 'meeting_url': self.MEETING, **extra,
+        }
+
+    def test_only_enrolled_students_and_staff_can_join(self):
+        live = self.make()
+        self.assertIn(reverse('accounts:login'), self.join(live).url)
+        self.assertIn('locked=1', self.join(live, self.outsider).url)
+        self.assertEqual(self.join(live, self.student).url, self.MEETING)
+        self.assertEqual(self.join(live, self.staff).url, self.MEETING)
+        self.enrollment.is_active = False
+        self.enrollment.save()
+        self.assertIn('locked=1', self.join(live, self.student).url)
+
+    def test_join_window(self):
+        # Minutes until start, for a 60 minute class with 30 minutes of overrun
+        for minutes, allowed in ((11, False), (9, True), (-89, True), (-91, False)):
+            with self.subTest(minutes=minutes):
+                url = self.join(self.make(minutes), self.student).url
+                self.assertEqual(url == self.MEETING, allowed)
+        cancelled = self.make(is_cancelled=True)
+        self.assertEqual(self.join(cancelled, self.student).url, reverse('dashboard:home'))
+
+    def test_pages_show_classes_to_enrolled_students_without_the_link(self):
+        live = self.make()
+        self.make(-600, title='Old Session', recording_url=self.RECORDING)
+        join_url = reverse('courses:join_live_class', args=[live.id])
+        detail = reverse('courses:detail', args=[self.course.id])
+        for user, visible in ((self.student, True), (self.outsider, False)):
+            self.client.force_login(user)
+            for url in (reverse('dashboard:home'), detail):
+                html = self.client.get(url).content.decode()
+                self.assertEqual(join_url in html, visible)
+                self.assertNotIn(self.MEETING, html)
+            self.assertEqual(self.RECORDING in html, visible)
+
+    def test_join_button_hidden_until_open(self):
+        live = self.make(60)
+        self.client.force_login(self.student)
+        response = self.client.get(reverse('dashboard:home'))
+        self.assertContains(response, 'Intro Session')
+        self.assertNotContains(response, reverse('courses:join_live_class', args=[live.id]))
+
+    def test_manager_times_are_ist(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse('manager:live_class_create'), self.form_data())
+        self.assertRedirects(response, reverse('manager:live_class_list'))
+        live = LiveClass.objects.get()
+        expected = datetime(2099, 1, 10, 12, 30, tzinfo=dt_timezone.utc)
+        self.assertEqual(live.starts_at, expected)
+        edit = reverse('manager:live_class_update', args=[live.id])
+        self.assertContains(self.client.get(edit), 'value="2099-01-10T18:00"')
+        self.client.post(edit, self.form_data(title='Renamed'))
+        live.refresh_from_db()
+        self.assertEqual((live.title, live.starts_at), ('Renamed', expected))
+        self.assertContains(self.client.get(reverse('manager:live_class_list')), '6:00 PM')
+
+    def test_manager_rejects_bad_input(self):
+        self.client.force_login(self.staff)
+        for bad in ({'starts_at': '2020-01-01T10:00'}, {'starts_at': ''}, {'meeting_url': 'javascript:alert(1)'},
+                    {'meeting_url': 'http://example.com/x'}, {'duration_minutes': 0}):
+            with self.subTest(bad=bad):
+                response = self.client.post(reverse('manager:live_class_create'), self.form_data(**bad))
+                self.assertEqual(response.status_code, 200)
+        self.assertFalse(LiveClass.objects.exists())
+
+    def test_manager_pages_are_staff_only_and_delete_needs_post(self):
+        live = self.make()
+        delete = reverse('manager:live_class_delete', args=[live.id])
+        self.client.force_login(self.student)
+        for url in (reverse('manager:live_class_list'), reverse('manager:live_class_create'), delete):
+            self.assertEqual(self.client.post(url).status_code, 302)
+        self.client.force_login(self.staff)
+        self.client.get(delete)
+        self.assertTrue(LiveClass.objects.exists())
+        self.client.post(delete)
+        self.assertFalse(LiveClass.objects.exists())
+
+
+class HostedVideoTests(TestCase):
+    VIDEO = 'videos/courses/cloud-linux-devops/01.mp4'
+
+    def setUp(self):
+        self.course = Course.objects.create(title='Course', slug='course', instructor='T', price=10)
+        self.module = Module.objects.create(course=self.course, title='Module', order=1)
+
+    def lesson(self, **extra):
+        return Lesson(module=self.module, title='Lesson', duration='02:00', **extra)
+
+    def test_accepts_a_video_in_the_static_folder(self):
+        lesson = self.lesson(hosted_video=self.VIDEO)
+        lesson.full_clean()
+        self.assertEqual(lesson.hosted_video_url, f'/static/{self.VIDEO}')
+
+    def test_rejects_wrong_videos(self):
+        youtube = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+        for fields in (
+            {},
+            {'hosted_video': 'videos/courses/missing.mp4'},
+            {'hosted_video': 'videos/../../db.mp4'},
+            {'hosted_video': 'https://example.com/a.mp4'},
+            {'hosted_video': self.VIDEO, 'video_url': youtube},
+        ):
+            with self.subTest(fields), self.assertRaises(ValidationError):
+                self.lesson(**fields).full_clean()
+
+    def test_locked_lesson_does_not_show_its_video(self):
+        lesson = self.lesson(hosted_video=self.VIDEO)
+        lesson.save()
+        self.assertEqual(self.client.get(reverse('courses:lesson_player', args=[lesson.id])).status_code, 302)
+        self.assertNotContains(self.client.get(reverse('courses:detail', args=[self.course.id])), self.VIDEO)
+
+    def test_manager_can_add_a_hosted_lesson(self):
+        staff = User.objects.create_user('staff', password='password', is_staff=True)
+        self.client.force_login(staff)
+        url = reverse('manager:lesson_create', args=[self.course.id])
+        data = {'module': self.module.id, 'title': 'New', 'duration': '02:00', 'order': 1, 'is_published': 'on'}
+        response = self.client.post(url, {**data, 'hosted_video': 'videos/courses/missing.mp4'})
+        self.assertContains(response, 'There is no such file in the static folder.')
+        self.assertEqual(self.client.post(url, {**data, 'hosted_video': self.VIDEO}).status_code, 302)
+        self.assertTrue(Lesson.objects.filter(title='New', hosted_video=self.VIDEO).exists())
+
+
+class CloudLinuxDevOpsCourseTests(TestCase):
+    """The course is added by migration 0010."""
+
+    def setUp(self):
+        self.course = Course.objects.get(slug='cloud-linux-devops')
+        self.lessons = list(Lesson.objects.filter(module__course=self.course).order_by('module__order', 'order'))
+
+    def test_syllabus(self):
+        self.assertTrue(self.course.is_free)
+        self.assertEqual(self.course.modules.count(), 5)
+        self.assertEqual(len(self.lessons), 16)
+        seconds = 0
+        for lesson in self.lessons:
+            minutes, rest = map(int, lesson.duration.split(':'))
+            seconds += minutes * 60 + rest
+            self.assertTrue(lesson.notes)
+            lesson.full_clean()  # also checks that the video file exists
+            self.assertIsNotNone(finders.find(lesson.hosted_video.replace('.mp4', '.jpg')))
+        self.assertTrue(30 * 60 <= seconds <= 60 * 60)
+
+    def test_anyone_can_watch_every_lesson(self):
+        for lesson in self.lessons:
+            response = self.client.get(reverse('courses:lesson_player', args=[lesson.id]))
+            self.assertContains(response, f'src="/static/{lesson.hosted_video}"')
+            self.assertNotContains(response, 'youtube.com/iframe_api')
+
+    def test_course_can_be_found(self):
+        detail = reverse('courses:detail', args=[self.course.id])
+        cover = self.course.cover_url
+        self.assertTrue(cover.endswith('/01.jpg'))
+        self.assertContains(self.client.get(reverse('courses:list')), cover)
+        self.assertContains(self.client.get(detail), self.lessons[-1].title)
+        self.assertContains(self.client.get(reverse('core:home')), f'url: "{detail}"')
+
+
+class EnrollFlowTests(TestCase):
+    def setUp(self):
+        cache.clear()  # the sign-in rate limiter counts across tests
+        self.course = Course.objects.get(slug='cloud-linux-devops')
+        self.enroll = reverse('courses:enroll_free', args=[self.course.id])
+        self.detail = reverse('courses:detail', args=[self.course.id])
+        self.user = User.objects.create_user('learner', password='pw')
+
+    def enrolled(self):
+        return Enrollment.objects.filter(user=self.user, course=self.course).exists()
+
+    def test_enrolling_stays_on_the_course_page_and_animates_once(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.enroll, follow=True)
+        self.assertRedirects(response, self.detail)
+        self.assertContains(response, "You're enrolled!")
+        self.assertContains(response, 'Continue Learning')
+        self.assertNotContains(self.client.get(self.detail), "You're enrolled!")
+
+    def test_visitor_is_enrolled_after_signing_in(self):
+        response = self.client.post(self.enroll)
+        self.assertRedirects(response, f"{reverse('accounts:login')}?next={self.enroll}")
+        self.assertEqual(self.client.get(response.url).context['next_url'], self.enroll)
+        self.client.post(reverse('accounts:login'), {'username': 'learner', 'password': 'pw'}, content_type='application/json')
+        self.assertContains(self.client.get(self.enroll, follow=True), "You're enrolled!")
+        self.assertTrue(self.enrolled())
+
+    def test_a_link_alone_does_not_enroll(self):
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.get(self.enroll), self.detail)
+        self.assertFalse(self.enrolled())
+
+    def test_sign_in_never_sends_people_to_another_site(self):
+        for bad in ('https://evil.example/', '//evil.example/', 'javascript:alert(1)'):
+            for page in ('accounts:login', 'accounts:signup'):
+                response = self.client.get(reverse(page), {'next': bad})
+                self.assertEqual(response.context['next_url'], reverse('dashboard:home'))

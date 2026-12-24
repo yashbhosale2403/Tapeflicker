@@ -69,15 +69,15 @@
                 
                 <!-- Thumbnail Art & Badges -->
                 <div style="position: relative; aspect-ratio: 16/10; width: 100%; overflow: hidden; background: #1a2332;">
-                    {% if course.thumbnail %}
-                    <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" style="width: 100%; height: 100%; object-fit: cover;" />
+                    {% with cover=course.cover_url %}{% if cover %}
+                    <img src="{{ cover }}" alt="{{ course.title }}" style="width: 100%; height: 100%; object-fit: cover;" />
                     {% else %}
                     <div style="width: 100%; height: 100%; background: linear-gradient(135deg, #1c2738 0%, #0d1522 100%); display: flex; align-items: center; justify-content: center; position: relative;">
                         <span style="font-family: ui-monospace, monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 600;">
                             {{ course.category.name|default:"PRO CURRICULUM" }}
                         </span>
                     </div>
-                    {% endif %}
+                    {% endif %}{% endwith %}
                     
                     <!-- Top Category Badge -->
                     {% if course.category %}

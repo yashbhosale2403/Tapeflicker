@@ -1,0 +1,29 @@
+{# "Enrolling..." while the form is sent, then a one-time welcome that fades to show the course page #}
+{% if just_enrolled or course.is_free and not is_enrolled %}
+{% if just_enrolled %}
+{% include "courses/_celebrate.html" with headline="You're enrolled!" detail=course.title %}
+{% else %}
+{% include "courses/_celebrate_style.html" %}
+<div class="enroll-fx" id="enroll-wait" role="status" hidden>
+  <div class="fx-spinner" aria-hidden="true"></div>
+  <strong>{% if request.user.is_authenticated %}Enrolling you…{% else %}Sign in to enroll…{% endif %}</strong>
+</div>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('enroll-form');
+    const wait = document.getElementById('enroll-wait');
+    if (!form) return;
+    let sending = false;
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (sending) return;
+      sending = true;
+      wait.hidden = false;
+      setTimeout(() => form.submit(), 700); // long enough to be seen
+    });
+    // Coming back with the browser's Back button must not leave the overlay up
+    window.addEventListener('pageshow', () => { sending = false; wait.hidden = true; });
+  });
+</script>
+{% endif %}
+{% endif %}

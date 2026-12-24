@@ -1,8 +1,15 @@
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.db import models
+from django.templatetags.static import static
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator, URLValidator
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from urllib.parse import parse_qs, urlparse
 import logging
 import re
@@ -100,6 +107,16 @@ class Course(models.Model):
         return self.title
 
     @property
+    def cover_url(self):
+        """The uploaded thumbnail, or the picture of the first video we host ourselves."""
+        if self.thumbnail:
+            return self.thumbnail.url
+        lesson = Lesson.objects.filter(
+            module__course=self, is_published=True
+        ).exclude(hosted_video='').order_by('module__order', 'order', 'id').first()
+        return lesson.hosted_poster_url if lesson else ''
+
+    @property
     def total_lessons(self):
         return Lesson.objects.filter(module__course=self).count()
 
@@ -138,7 +155,12 @@ class Module(models.Model):
 class Lesson(models.Model):
     module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name='lessons')
     title = models.CharField(max_length=200)
-    video_url = models.URLField(help_text="Paste YouTube URL: watch, youtu.be, or embed.")
+    video_url = models.URLField(blank=True, help_text="Paste YouTube URL: watch, youtu.be, or embed.")
+    hosted_video = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text="Instead of YouTube: an .mp4 inside the static folder, e.g. videos/courses/linux/01.mp4",
+    )
     youtube_video_id = models.CharField(max_length=20, blank=True, editable=False)
     duration = models.CharField(max_length=20, help_text="e.g., '10:30'")
     order = models.PositiveIntegerField(default=0)
@@ -173,6 +195,24 @@ class Lesson(models.Model):
         except:
             return 0
         return 0
+
+    @property
+    def hosted_video_url(self):
+        return static(self.hosted_video) if self.hosted_video else ""
+
+    @property
+    def hosted_poster_url(self):
+        """The picture shown before play: a .jpg with the same name as the video."""
+        poster = re.sub(r"\.mp4$", ".jpg", self.hosted_video)
+        return static(poster) if poster and finders.find(poster) else ""
+
+    @property
+    def picture_url(self):
+        """A small picture of this lesson: our own poster, or YouTube's thumbnail."""
+        if self.hosted_video:
+            return self.hosted_poster_url
+        video_id = self.youtube_video_id or self.extract_youtube_id(self.video_url)
+        return f"https://i.ytimg.com/vi/{video_id}/mqdefault.jpg" if video_id else ""
 
     @property
     def embed_url(self):
@@ -228,6 +268,15 @@ class Lesson(models.Model):
 
     def clean(self):
         super().clean()
+        if self.hosted_video:
+            if self.video_url:
+                raise ValidationError({"hosted_video": "Use a YouTube URL or a hosted video, not both."})
+            if not re.fullmatch(r"videos/(?:[\w-]+/)*[\w-]+\.mp4", self.hosted_video):
+                raise ValidationError({"hosted_video": "Use a path like videos/courses/linux/01.mp4"})
+            if not finders.find(self.hosted_video):
+                raise ValidationError({"hosted_video": "There is no such file in the static folder."})
+            self.youtube_video_id = ""
+            return
         original_url = self.video_url or ""
         video_id = self.extract_youtube_id(self.video_url)
         if not video_id:
@@ -282,6 +331,117 @@ class Enrollment(models.Model):
 
     def __str__(self):
         return f"{self.user.username} enrolled in {self.course.title}"
+
+def new_certificate_number():
+    # No 0/O or 1/I/L, so a number can be read out or typed without mistakes
+    return 'TF-' + get_random_string(8, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789')
+
+
+class Certificate(models.Model):
+    """Given once per student and course. It stays valid if lessons are added later or they unenroll."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='certificates')
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='certificates')
+    number = models.CharField(max_length=20, unique=True, default=new_certificate_number, editable=False)
+    issued_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ('user', 'course')
+        ordering = ['-issued_at']
+
+    def __str__(self):
+        return f"{self.number}: {self.user.username}, {self.course.title}"
+
+    @classmethod
+    def issue(cls, user, course):
+        """Returns (certificate, created), dated when the last lesson was finished."""
+        finished = UserLessonProgress.objects.filter(
+            user=user, lesson__module__course=course, is_completed=True
+        ).aggregate(models.Max('completed_at'))['completed_at__max']
+        return cls.objects.get_or_create(
+            user=user, course=course, defaults={'issued_at': finished or timezone.now()}
+        )
+
+    @property
+    def data_id(self):
+        return f'cert-{self.pk}'
+
+    @property
+    def data(self):
+        """Everything static/js/certificate.js needs to draw it. The tape shows the lessons they finished."""
+        lessons = Lesson.objects.filter(
+            module__course=self.course, is_published=True
+        ).order_by('module__order', 'order', 'id')
+        finished = lessons.filter(user_progresses__user=self.user, user_progresses__is_completed=True)
+        date = timezone.localtime(self.issued_at, ZoneInfo(settings.LIVE_CLASS_TIME_ZONE))
+        return {
+            'name': self.user.get_full_name() or self.user.username,
+            'course': self.course.title,
+            'date': f'{date.day} {date:%B %Y}',
+            'number': self.number,
+            'cover': self.course.cover_url,
+            'lessons': [{'title': l.title, 'picture': l.picture_url} for l in (finished or lessons)],
+        }
+
+
+class LiveClass(models.Model):
+    """A scheduled Google Meet or Zoom class for the students of one course."""
+    JOIN_OPENS_BEFORE = timedelta(minutes=10)
+    JOIN_CLOSES_AFTER = timedelta(minutes=30)  # Classes often run over
+    MAX_DURATION_MINUTES = 480
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='live_classes')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    starts_at = models.DateTimeField(db_index=True)
+    duration_minutes = models.PositiveIntegerField(
+        default=60, validators=[MinValueValidator(5), MaxValueValidator(MAX_DURATION_MINUTES)]
+    )
+    meeting_url = models.URLField(max_length=500, validators=[URLValidator(schemes=['https'])])
+    recording_url = models.URLField(max_length=500, blank=True, validators=[URLValidator(schemes=['https'])])
+    is_cancelled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['starts_at']
+        verbose_name_plural = 'Live classes'
+
+    def __str__(self):
+        return self.title
+
+    @classmethod
+    def current(cls, **filters):
+        """Classes that have not finished yet, soonest first."""
+        longest = timedelta(minutes=cls.MAX_DURATION_MINUTES) + cls.JOIN_CLOSES_AFTER
+        classes = cls.objects.filter(
+            starts_at__gt=timezone.now() - longest, **filters
+        ).select_related('course')
+        return [c for c in classes if not c.is_over]
+
+    @property
+    def local_starts_at(self):
+        # Naive on purpose: templates convert aware times back to TIME_ZONE.
+        return timezone.make_naive(self.starts_at, ZoneInfo(settings.LIVE_CLASS_TIME_ZONE))
+
+    @property
+    def join_opens_at(self):
+        return self.starts_at - self.JOIN_OPENS_BEFORE
+
+    @property
+    def join_closes_at(self):
+        return self.starts_at + timedelta(minutes=self.duration_minutes) + self.JOIN_CLOSES_AFTER
+
+    @property
+    def is_over(self):
+        return timezone.now() >= self.join_closes_at
+
+    @property
+    def can_join(self):
+        return not self.is_cancelled and self.join_opens_at <= timezone.now() < self.join_closes_at
+
+    @property
+    def seconds_until_join(self):
+        return max(0, int((self.join_opens_at - timezone.now()).total_seconds()))
+
 
 class UserLessonProgress(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='lesson_progresses')

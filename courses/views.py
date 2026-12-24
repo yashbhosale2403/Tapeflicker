@@ -1,11 +1,13 @@
+from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.db.models import Prefetch
-from .models import Course, Category, Lesson, Enrollment, UserLessonProgress
+from .models import Certificate, Course, Category, Lesson, Enrollment, UserLessonProgress, LiveClass
 import json
 
 def course_list(request):
@@ -18,6 +20,18 @@ def course_list(request):
     categories = Category.objects.all()
     return render(request, 'courses/list.html', {'courses': courses, 'categories': categories, 'current_category': category_slug})
 
+def _completed_lesson_ids(user):
+    if not user.is_authenticated:
+        return set()
+    return set(UserLessonProgress.objects.filter(user=user, is_completed=True).values_list('lesson_id', flat=True))
+
+def _add_module_progress(modules, completed_lesson_ids):
+    """Gives each module a done_percent, counting its published lessons."""
+    for module in modules:
+        lessons = module.lessons.all()
+        done = sum(lesson.id in completed_lesson_ids for lesson in lessons)
+        module.done_percent = done * 100 // len(lessons) if lessons else 0
+
 def course_detail(request, course_id):
     course = get_object_or_404(Course, id=course_id, is_locked=False)
     modules = course.modules.all().prefetch_related(
@@ -28,6 +42,19 @@ def course_detail(request, course_id):
     is_enrolled = False
     if request.user.is_authenticated:
         is_enrolled = Enrollment.objects.filter(user=request.user, course=course).exists()
+    if is_enrolled:
+        _add_module_progress(modules, _completed_lesson_ids(request.user))
+
+    # Set by enroll_free_course; the welcome animation plays once
+    just_enrolled = is_enrolled and request.session.get('just_enrolled') == course.id
+    if just_enrolled:
+        del request.session['just_enrolled']
+
+    # Live classes and recordings are only for students with active access
+    live_classes, class_recordings = [], []
+    if is_enrolled and Enrollment.objects.filter(user=request.user, course=course, is_active=True).exists():
+        live_classes = LiveClass.current(course=course)
+        class_recordings = course.live_classes.exclude(recording_url='').order_by('-starts_at')
         
     first_published_lesson = Lesson.objects.filter(module__course=course, is_published=True).order_by('module__order', 'order', 'id').first()
     first_preview_lesson = Lesson.objects.filter(module__course=course, is_published=True, is_preview=True).order_by('module__order', 'order', 'id').first()
@@ -36,18 +63,50 @@ def course_detail(request, course_id):
         'course': course,
         'modules': modules,
         'is_enrolled': is_enrolled,
+        'just_enrolled': just_enrolled,
+        'live_classes': live_classes,
+        'class_recordings': class_recordings,
         'locked_attempt': request.GET.get('locked') == '1',
         'first_published_lesson': first_published_lesson,
         'first_preview_lesson': first_preview_lesson,
     })
 
-@login_required(login_url='accounts:login')
 def enroll_free_course(request, course_id):
-    if request.method == 'POST':
-        course = get_object_or_404(Course, id=course_id, is_free=True, is_locked=False)
-        Enrollment.objects.get_or_create(user=request.user, course=course)
-        return redirect('dashboard:home')
+    """Enroll, then show the course page again. Visitors sign in first and are enrolled on return."""
+    if request.method == 'POST' and not request.user.is_authenticated:
+        get_object_or_404(Course, id=course_id, is_free=True, is_locked=False)
+        request.session['pending_enroll'] = course_id
+        return redirect_to_login(request.path, reverse('accounts:login'))
+
+    # A plain link must not enroll anyone: a GET only finishes what the visitor's own POST started.
+    if request.user.is_authenticated:
+        pending = request.session.pop('pending_enroll', None) == course_id
+        if request.method == 'POST' or pending:
+            course = get_object_or_404(Course, id=course_id, is_free=True, is_locked=False)
+            _, created = Enrollment.objects.get_or_create(user=request.user, course=course)
+            if created:
+                request.session['just_enrolled'] = course_id
+                # Free lessons may have been finished before enrolling
+                _update_enrollment_progress(request.user, course)
     return redirect('courses:detail', course_id=course_id)
+
+@login_required(login_url='accounts:login')
+def join_live_class(request, class_id):
+    """Send an allowed student to the meeting. Pages never contain the link itself."""
+    live_class = get_object_or_404(LiveClass.objects.select_related('course'), id=class_id)
+    if not request.user.is_staff and not Enrollment.objects.filter(
+        user=request.user, course=live_class.course, is_active=True
+    ).exists():
+        return redirect(f"{reverse('courses:detail', args=[live_class.course_id])}?locked=1")
+    if live_class.can_join:
+        return redirect(live_class.meeting_url)
+    if live_class.is_cancelled:
+        messages.error(request, f"'{live_class.title}' has been cancelled.")
+    elif live_class.is_over:
+        messages.error(request, f"'{live_class.title}' has ended.")
+    else:
+        messages.error(request, f"'{live_class.title}' opens 10 minutes before it starts.")
+    return redirect('dashboard:home')
 
 def lesson_player(request, lesson_id):
     lesson = get_object_or_404(Lesson, id=lesson_id, is_published=True)
@@ -74,13 +133,11 @@ def lesson_player(request, lesson_id):
     )
     
     # Get completed lessons for this user
+    completed_lesson_ids = _completed_lesson_ids(request.user)
+    _add_module_progress(modules, completed_lesson_ids)
     if request.user.is_authenticated:
-        completed_lesson_ids = set(
-            UserLessonProgress.objects.filter(user=request.user, is_completed=True).values_list('lesson_id', flat=True)
-        )
         user_progress = UserLessonProgress.objects.filter(user=request.user, lesson=lesson).first()
     else:
-        completed_lesson_ids = set()
         user_progress = None
 
     all_lessons = list(
@@ -130,6 +187,16 @@ def _update_enrollment_progress(user, course):
     enrollment.save(update_fields=['progress'])
     return enrollment
 
+def _new_certificate_url(request, enrollment):
+    """The page of a certificate earned by this very request, else ''."""
+    if not enrollment or enrollment.progress < 100:
+        return ''
+    certificate, created = Certificate.issue(request.user, enrollment.course)
+    if not created:
+        return ''
+    request.session['new_certificate'] = certificate.number
+    return reverse('dashboard:certificate', args=[certificate.number])
+
 @login_required(login_url='accounts:login')
 @require_POST
 def mark_lesson_complete(request, lesson_id):
@@ -148,7 +215,11 @@ def mark_lesson_complete(request, lesson_id):
     progress.save(update_fields=['is_completed', 'completed_at', 'last_watched'])
 
     enrollment = _update_enrollment_progress(request.user, lesson.module.course)
-    return JsonResponse({'status': 'success', 'progress': enrollment.progress if enrollment else 0})
+    return JsonResponse({
+        'status': 'success',
+        'progress': enrollment.progress if enrollment else 0,
+        'certificate_url': _new_certificate_url(request, enrollment),
+    })
 
 @login_required(login_url='accounts:login')
 @require_POST
@@ -183,4 +254,5 @@ def track_lesson_progress(request, lesson_id):
         'progress': enrollment.progress if enrollment else 0,
         'watched_seconds': progress.watched_seconds,
         'completed': progress.is_completed,
+        'certificate_url': _new_certificate_url(request, enrollment),
     })

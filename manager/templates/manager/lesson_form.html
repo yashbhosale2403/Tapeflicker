@@ -25,10 +25,17 @@
             <div class="md:col-span-2">
                 <label class="block text-sm text-mainmuted mb-2">YouTube URL</label>
                 {{ form.video_url }}
+                {% for error in form.video_url.errors %}<p class="text-xs text-red-300 mt-1">{{ error }}</p>{% endfor %}
                 <p class="text-xs text-mainmuted mt-1">Supports watch, youtu.be, embed, and shorts links. We auto-convert to embed-safe format.</p>
                 <div class="mt-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
                     Recommended for reliable playback: upload as normal YouTube video, set visibility to Unlisted, and keep embedding enabled.
                 </div>
+            </div>
+            <div class="md:col-span-2">
+                <label class="block text-sm text-mainmuted mb-2">Or a video hosted on this site</label>
+                {{ form.hosted_video }}
+                {% for error in form.hosted_video.errors %}<p class="text-xs text-red-300 mt-1">{{ error }}</p>{% endfor %}
+                <p class="text-xs text-mainmuted mt-1">Path of an .mp4 inside the static folder. Leave the YouTube URL empty when you use this.</p>
             </div>
             <div>
                 <label class="block text-sm text-mainmuted mb-2">Duration</label>
