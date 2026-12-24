@@ -70,6 +70,7 @@
   }
 
   .lesson-item-row {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -90,6 +91,18 @@
   [data-theme="dark"] .lesson-item-row {
     background: rgba(255, 255, 255, 0.02);
     border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  /* Covers the whole card, so a click anywhere opens the lesson; the button stays on top */
+  .lesson-card-link {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .lesson-item-row .btn-watch-chip {
+    position: relative;
+    z-index: 1;
   }
 
   /* Segmented Apple-style Tabs Bar */
@@ -232,6 +245,7 @@
   }
 </style>
 
+{% include "courses/_review_style.html" %}
 {% include "courses/_enroll_animation.html" %}
 <div class="course-detail-wrapper">
     <div style="max-width: 1280px; margin: 0 auto; padding: clamp(30px, 4vw, 50px) clamp(18px, 4vw, 44px) clamp(50px, 7vw, 90px);">
@@ -282,17 +296,13 @@
             <!-- Right Column: Course Metadata & Checkout Card -->
             <div style="display: flex; flex-direction: column; justify-content: center;">
                 
-                <!-- Rating -->
-                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
-                    <div style="display: flex; color: #0071E3; gap: 3px;">
-                        <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                        <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                        <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                        <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                        <svg style="width: 16px; height: 16px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                    </div>
-                    <span style="font-size: 11.5px; color: var(--text-dim, #86868B); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-family: ui-monospace, monospace;">Rated 5 Stars</span>
-                </div>
+                <!-- Rating: the real average, and nothing until there is one -->
+                {% if review_total %}
+                <a href="#tab-btn-reviews" onclick="switchTab('reviews')" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; text-decoration: none; width: fit-content;">
+                    <span class="rv-show" style="--p: {{ review_percent }}%" aria-hidden="true">★★★★★</span>
+                    <span style="font-size: 13px; color: var(--text-muted, #6E6E73); font-weight: 600;">{{ review_average|floatformat:1 }} out of 5 ({{ review_total }} review{{ review_total|pluralize }})</span>
+                </a>
+                {% endif %}
 
                 <!-- Title -->
                 <h1 style="font-size: clamp(28px, 3.8vw, 44px); font-weight: 600; line-height: 1.08; letter-spacing: -.03em; color: var(--text-main, #1D1D1F); margin: 0 0 14px;">{{ course.title }}</h1>
@@ -318,10 +328,10 @@
                             {% else %}
                             <div style="display: flex; align-items: baseline; gap: 8px;">
                                 {% if course.discount_price %}
-                                <span style="font-size: 30px; font-weight: 700; color: var(--text-main, #1D1D1F);">${{ course.discount_price }}</span>
-                                <span style="font-size: 15px; color: var(--text-dim, #86868B); text-decoration: line-through; font-family: ui-monospace, monospace;">${{ course.price }}</span>
+                                <span style="font-size: 30px; font-weight: 700; color: var(--text-main, #1D1D1F);">₹{{ course.discount_price }}</span>
+                                <span style="font-size: 15px; color: var(--text-dim, #86868B); text-decoration: line-through; font-family: ui-monospace, monospace;">₹{{ course.price }}</span>
                                 {% else %}
-                                <span style="font-size: 30px; font-weight: 700; color: var(--text-main, #1D1D1F);">${{ course.price }}</span>
+                                <span style="font-size: 30px; font-weight: 700; color: var(--text-main, #1D1D1F);">₹{{ course.price }}</span>
                                 {% endif %}
                             </div>
                             {% endif %}
@@ -410,7 +420,8 @@
                                     </div>
                                 </div>
                                 {% if is_enrolled or lesson.is_preview %}
-                                <a href="{% url 'courses:lesson_player' lesson.id %}" class="btn-watch-chip {% if lesson.is_preview and not is_enrolled %}btn-watch-chip-preview{% else %}btn-watch-chip-active{% endif %}">
+                                <a href="{% url 'courses:lesson_player' lesson.id %}#play" class="lesson-card-link" tabindex="-1" aria-hidden="true"></a>
+                                <a href="{% url 'courses:lesson_player' lesson.id %}#play" class="btn-watch-chip {% if lesson.is_preview and not is_enrolled %}btn-watch-chip-preview{% else %}btn-watch-chip-active{% endif %}">
                                     {% if lesson.is_preview and not is_enrolled %}
                                     <span>Preview</span>
                                     {% else %}
@@ -456,32 +467,26 @@
 
                 <!-- Tab: Reviews -->
                 <div id="tab-content-reviews" class="tab-content-panel" style="display: none;">
+                    {% if can_review %}
+                    <div style="margin-bottom: 12px;">{% include "courses/_review_ask.html" with came_from="" %}</div>
+                    {% endif %}
+                    {% for review in reviews %}
                     <div class="course-detail-card" style="padding: 22px 26px; margin-bottom: 12px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <div style="width: 34px; height: 34px; border-radius: 50%; background: rgba(0,113,227,0.12); color: #0071E3; font-weight: 600; font-size: 12.5px; display: flex; align-items: center; justify-content: center;">AK</div>
-                                <span style="font-size: 14px; font-weight: 600; color: var(--text-main, #1D1D1F);">Alexander K.</span>
+                        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+                            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                                <div style="flex: none; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,113,227,0.12); color: #0071E3; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center;" aria-hidden="true">{{ review.author|slice:":1"|upper }}</div>
+                                <div style="min-width: 0;">
+                                    <div style="font-size: 14px; font-weight: 600; color: var(--text-main, #1D1D1F); overflow-wrap: anywhere;">{{ review.author }}</div>
+                                    <div style="font-size: 12px; color: var(--text-dim, #86868B);">Finished the course · {{ review.created_at|date:"F Y" }}</div>
+                                </div>
                             </div>
-                            <div style="display: flex; color: #0071E3; gap: 2px; align-items: center;">
-                                <span style="font-size: 12px; color: var(--text-dim, #86868B); margin-right: 4px; font-family: ui-monospace, monospace;">5.0</span>
-                                <svg style="width: 14px; height: 14px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                            </div>
+                            <span class="rv-show" style="--p: {{ review.percent }}%" role="img" aria-label="{{ review.rating }} out of 5 stars">★★★★★</span>
                         </div>
-                        <p style="margin: 0; font-size: 14px; color: var(--text-muted, #6E6E73); line-height: 1.5;">This course is exceptionally well-structured. The hands-on ethical hacking sandbox lessons are top-tier!</p>
+                        {% if review.text %}<p style="margin: 12px 0 0; font-size: 14px; color: var(--text-muted, #6E6E73); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere;">{{ review.text }}</p>{% endif %}
                     </div>
-                    <div class="course-detail-card" style="padding: 22px 26px; margin-bottom: 12px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <div style="width: 34px; height: 34px; border-radius: 50%; background: rgba(0,113,227,0.12); color: #0071E3; font-weight: 600; font-size: 12.5px; display: flex; align-items: center; justify-content: center;">SM</div>
-                                <span style="font-size: 14px; font-weight: 600; color: var(--text-main, #1D1D1F);">Sophia M.</span>
-                            </div>
-                            <div style="display: flex; color: #0071E3; gap: 2px; align-items: center;">
-                                <span style="font-size: 12px; color: var(--text-dim, #86868B); margin-right: 4px; font-family: ui-monospace, monospace;">5.0</span>
-                                <svg style="width: 14px; height: 14px;" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
-                            </div>
-                        </div>
-                        <p style="margin: 0; font-size: 14px; color: var(--text-muted, #6E6E73); line-height: 1.5;">Very clear instructions and direct practical application. The real-time chat with other students helped me solve multiple concepts.</p>
-                    </div>
+                    {% empty %}
+                    <div class="course-detail-card" style="padding: 32px; text-align: center; color: var(--text-muted, #6E6E73); font-size: 14px;">No reviews yet.{% if not can_review %} Finish the course to write the first one.{% endif %}</div>
+                    {% endfor %}
                 </div>
 
                 <!-- About Section -->
@@ -589,6 +594,14 @@
         if (activePanel) {
             activePanel.style.display = 'block';
         }
+    }
+
+    // ?tab=reviews shows the reviews; ?review=1 also opens the form
+    const params = new URLSearchParams(location.search);
+    if (params.has('review') || params.get('tab') === 'reviews') {
+        switchTab('reviews');
+        window.scrollTo({ top: document.getElementById('tab-btn-reviews').getBoundingClientRect().top + scrollY - 110, behavior: 'instant' });
+        if (params.has('review')) document.getElementById('review-dialog')?.showModal();
     }
 </script>
 {% endblock %}

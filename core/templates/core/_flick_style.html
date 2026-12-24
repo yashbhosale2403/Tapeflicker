@@ -1,0 +1,39 @@
+{# The look shared by the About and Contact pages #}
+<style>
+  .ab { --ink: #1D1D1F; --soft: #6E6E73; --card: #fff; --line: rgba(0,0,0,.08); background: #FBFBFD; color: var(--ink); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  html[data-theme="dark"] .ab { --ink: #F5F5F7; --soft: #A1A1A6; --card: #16161C; --line: rgba(255,255,255,.1); background: #0B0B0F; }
+  .ab-wrap { max-width: 1200px; margin: 0 auto; padding: clamp(24px, 4vw, 44px) clamp(18px, 4vw, 44px) clamp(50px, 7vw, 90px); display: grid; gap: clamp(56px, 8vw, 104px); }
+  .ab h1, .ab h2, .ab h3, .ab p { margin: 0; }
+  .ab h2 { font-size: clamp(26px, 3.4vw, 42px); line-height: 1.1; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; }
+  .ab h3 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+  .ab-text { font-size: 16px; line-height: 1.6; color: var(--soft); display: grid; gap: 14px; }
+  .ab-text strong { color: var(--ink); font-weight: 600; }
+  .ab img { display: block; max-width: 100%; height: auto; }
+
+  /* Flick's stage: the same violet as the certificate and the course thumbnail */
+  .ab-stage { position: relative; isolation: isolate; border-radius: 32px; overflow: hidden; background: #5457DB; color: #fff; display: grid; grid-template-columns: 1.15fr 1fr; align-items: end; }
+  .ab-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background:
+    radial-gradient(circle at 62% 20%, #6F73EA 0 54px, transparent 55px),
+    radial-gradient(circle at 93% 30%, #6F73EA 0 104px, transparent 105px),
+    linear-gradient(#A5A8F6, #A5A8F6) bottom / 100% 62px no-repeat,
+    linear-gradient(#3B3EB9, #3B3EB9) 0 calc(100% - 62px) / 100% 14px no-repeat; }
+  .ab .ab-stage h1, .ab .ab-stage h2, .ab .ab-stage p { color: #fff !important; }
+  .ab-stage-copy { align-self: center; padding: clamp(32px, 5vw, 64px) 0 clamp(110px, 10vw, 130px) clamp(24px, 5vw, 64px); }
+  .ab-stage h1 { font-size: clamp(36px, 5.4vw, 66px); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; text-wrap: balance; }
+  .ab-stage-copy p { margin-top: 18px; max-width: 460px; font-size: clamp(16px, 1.4vw, 18px); line-height: 1.5; }
+  .ab-stage-flick { justify-self: center; padding: 32px 20px 18px; }
+  .ab .ab-stage-flick img { width: auto; height: clamp(280px, 34vw, 440px); }
+  .ab-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .ab-btn { display: inline-flex; align-items: center; gap: 9px; padding: 13px 24px; border-radius: 999px; font-size: 15px; font-weight: 600; text-decoration: none; transition: transform .2s; }
+  .ab-btn:hover { transform: translateY(-2px); }
+  .ab-btn:focus-visible { outline: 3px solid #FFC14D; outline-offset: 3px; }
+  .ab-btn.sun { background: #FFC14D; color: #1D1D1F; }
+  .ab-btn.clear { color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7); }
+
+  @media (max-width: 760px) {
+    .ab-stage { grid-template-columns: 1fr; border-radius: 26px; }
+    .ab-stage-copy { padding: 32px 24px 0; }
+    .ab-stage-flick { padding-top: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ab-btn { transition: none; } }
+</style>

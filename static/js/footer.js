@@ -204,6 +204,7 @@ function footer(cv) {
   async function start() {
     film.src = cv.dataset.film;
     await Promise.all([film.decode(), document.fonts.load('600 100px Sora', NAME).catch(() => {})]);
+    while (!cv.clientWidth) await new Promise(requestAnimationFrame);   // the page can still be 0 wide while it opens
     layout(); draw();
     ready = true;
   }

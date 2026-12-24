@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import UserProfile
-from courses.models import Certificate, Course, Enrollment, Lesson, Module, UserLessonProgress
+from courses.models import Certificate, Course, CourseReview, Enrollment, Lesson, Module, UserLessonProgress
 
 
 class AvatarSettingsTests(TestCase):
@@ -99,3 +99,66 @@ class CertificateTests(TestCase):
             self.assertContains(response, '75%</span> · 4 lessons')
         self.client.logout()
         self.assertNotContains(self.client.get(reverse('courses:detail', args=[self.course.id])), '%</span> · ')
+
+
+class ReviewTests(TestCase):
+    def setUp(self):
+        self.course = Course.objects.get(slug='cloud-linux-devops')
+        self.lessons = Lesson.objects.filter(module__course=self.course)
+        self.user = User.objects.create_user('asha@example.com', password='pw', first_name='Asha', last_name='Rao')
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.url = reverse('courses:review', args=[self.course.id])
+        self.detail = reverse('courses:detail', args=[self.course.id])
+        self.client.force_login(self.user)
+
+    def finish(self):
+        for lesson in self.lessons:
+            answer = self.client.post(reverse('courses:mark_lesson_complete', args=[lesson.id])).json()
+        return answer['certificate_url']
+
+    def test_asked_once_after_finishing_and_the_review_is_shown(self):
+        certificate = self.finish()
+        self.assertContains(self.client.get(certificate), 'setTimeout(() => document.getElementById(\'review-dialog\')')
+        again = self.client.get(certificate)
+        self.assertNotContains(again, 'setTimeout(() => document.getElementById(\'review-dialog\')')
+        self.assertContains(again, 'Write a review')
+        self.assertContains(self.client.get(reverse('dashboard:home')), 'Write a review')
+
+        response = self.client.post(self.url, {'rating': '4', 'text': ' <b>Great</b> ', 'came_from': 'certificate'})
+        self.assertRedirects(response, certificate)
+        self.assertContains(self.client.get(certificate), 'Thanks for your review!')
+        self.assertContains(self.client.get(reverse('dashboard:home')), 'Edit your review')
+        self.client.logout()
+        page = self.client.get(self.detail)
+        self.assertContains(page, '&lt;b&gt;Great&lt;/b&gt;')
+        self.assertContains(page, '4.0 out of 5 (1 review)')
+        self.assertContains(page, 'Asha R.')
+        self.assertNotContains(page, 'asha@example.com')
+        self.assertNotContains(page, 'id="review-dialog"')
+
+    def test_only_people_who_finished_can_review(self):
+        self.assertNotContains(self.client.get(self.detail), 'id="review-dialog"')
+        self.assertRedirects(self.client.post(self.url, {'rating': '5'}), self.detail)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.client.logout()
+        self.assertIn(reverse('accounts:login'), self.client.post(self.url, {'rating': '5'}).url)
+        self.assertFalse(CourseReview.objects.exists())
+
+    def test_sending_again_edits_and_bad_stars_are_refused(self):
+        self.finish()
+        for bad in ('', '0', '6', '-1', 'x'):
+            self.client.post(self.url, {'rating': bad})
+        self.assertFalse(CourseReview.objects.exists())
+        self.client.post(self.url, {'rating': '2'})
+        self.client.post(self.url, {'rating': '5', 'text': 'x' * 1500})
+        review = CourseReview.objects.get()
+        self.assertEqual((review.rating, len(review.text)), (5, 1000))
+
+    def test_a_hidden_review_stays_hidden_after_an_edit(self):
+        self.finish()
+        CourseReview.objects.create(user=self.user, course=self.course, rating=1, text='rude words', is_visible=False)
+        self.client.post(self.url, {'rating': '1', 'text': 'rude words again'})
+        self.client.logout()
+        page = self.client.get(self.detail)
+        self.assertNotContains(page, 'rude words')
+        self.assertContains(page, 'No reviews yet.')

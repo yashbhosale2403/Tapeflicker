@@ -32,6 +32,7 @@ urlpatterns = [
     path('live-classes/', views.live_class_list, name='live_class_list'),
     path('live-classes/new/', views.live_class_create, name='live_class_create'),
     path('live-classes/<int:pk>/edit/', views.live_class_update, name='live_class_update'),
+    path('live-classes/<int:pk>/complete/', views.live_class_complete, name='live_class_complete'),
     path('live-classes/<int:pk>/delete/', views.live_class_delete, name='live_class_delete'),
 
     # Students

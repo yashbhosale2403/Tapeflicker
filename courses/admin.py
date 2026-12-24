@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Certificate, Category, Course, Module, Lesson, LessonResource, Enrollment, UserLessonProgress, CourseAccess, LiveClass
+from .models import Certificate, Category, Course, CourseReview, Module, Lesson, LessonResource, Enrollment, UserLessonProgress, CourseAccess, LiveClass
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -69,6 +69,14 @@ class CertificateAdmin(admin.ModelAdmin):
     list_filter = ('course',)
     search_fields = ('number', 'user__username', 'user__email', 'user__first_name', 'user__last_name')
     readonly_fields = ('number',)
+
+@admin.register(CourseReview)
+class CourseReviewAdmin(admin.ModelAdmin):
+    list_display = ('course', 'user', 'rating', 'text', 'is_visible', 'created_at')
+    list_editable = ('is_visible',)
+    list_filter = ('is_visible', 'rating', 'course')
+    search_fields = ('text', 'user__username', 'user__email', 'course__title')
+    readonly_fields = ('created_at', 'updated_at')
 
 @admin.register(LiveClass)
 class LiveClassAdmin(admin.ModelAdmin):

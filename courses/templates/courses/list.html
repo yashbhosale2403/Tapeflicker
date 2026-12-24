@@ -1,5 +1,7 @@
 {% extends 'base.html' %}
 
+{% load static %}
+
 {% block title %}Courses | Tapeflicker{% endblock %}
 
 {% block content %}
@@ -29,48 +31,79 @@
     box-shadow: 0 14px 30px rgba(0,0,0,.1);
     transform: translateY(-2px);
   }
+  /* The title's link covers the whole card */
+  .course-card-apple { position: relative; }
+  .course-card-apple h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+  .course-card-apple h3 a:focus-visible { outline: none; }
+  .course-card-apple:focus-within { outline: 3px solid #0071E3; outline-offset: 3px; }
+  .cl-modules { display: none; }
+  .cl-bar { height: 5px; border-radius: 9px; background: rgba(128,128,134,.22); overflow: hidden; }
+  .cl-bar i { display: block; height: 100%; border-radius: 9px; background: #0071E3; }
+
+  /* A single course fills the row instead of sitting alone in a corner */
+  @media (min-width: 820px) {
+    .cl-solo { grid-template-columns: 1fr !important; max-width: 1060px; margin: 0 auto; }
+    .cl-solo .course-card-apple { display: grid; grid-template-columns: 1.3fr 1fr; border-radius: 24px; }
+    .cl-solo .course-card-apple h3 a::after { border-radius: 24px; }
+    .cl-solo .cl-art { align-self: center; margin: 20px 0 20px 20px; width: auto !important; border-radius: 14px; }
+    .cl-solo .cl-body { padding: 30px 32px 28px !important; gap: 12px !important; }
+    .cl-solo h3 { font-size: 27px !important; letter-spacing: -.03em !important; }
+    .cl-solo .cl-body > p { font-size: 14.5px !important; -webkit-line-clamp: 3 !important; }
+    .cl-solo .cl-modules { display: grid; gap: 7px; margin: 2px 0 6px; padding: 0; list-style: none; font-size: 13.5px; color: #424245; }
+    .cl-solo .cl-modules li { display: flex; gap: 10px; }
+    .cl-solo .cl-modules b { font: 600 11px/1.75 ui-monospace, monospace; color: #0071E3; }
+  }
+
+  .cl-none { position: relative; grid-column: 1 / -1; width: 100%; max-width: 520px; margin: 110px auto 30px; padding: 40px 24px 36px; text-align: center; background: #fff; border-radius: 20px; border: 1px solid rgba(0,0,0,.07); box-sizing: border-box; }
+  .cl-none img { position: absolute; left: 50%; bottom: calc(100% - 14px); width: 124px; height: auto; transform: translateX(-50%); }
+
+  html[data-theme="dark"] .course-card-apple h3 a { color: #fff !important; }
+  html[data-theme="dark"] .cl-none { background: #16161C; border-color: rgba(255,255,255,.1); }
+  html[data-theme="dark"] .cl-modules { color: #D2D2D7 !important; }
+  html[data-theme="dark"] .cl-modules b,  html[data-theme="dark"] .cl-go { color: #4DA3FF !important; }
+  html[data-theme="dark"] .cl-pill { background: #16161C !important; color: #D2D2D7 !important; border-color: rgba(255,255,255,.16) !important; }
+  html[data-theme="dark"] .cl-pill.on { background: #fff !important; color: #1D1D1F !important; }
+  @media (prefers-reduced-motion: reduce) { .tf-curtain, .tf-curtain.tf-in { animation: none; transform: none; opacity: 1; } }
 </style>
 
-<div style="background: #FBFBFD; min-h-screen; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, sans-serif; color: #1D1D1F; -webkit-font-smoothing: antialiased;">
+<div style="background: #FBFBFD; min-height: 90vh; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, sans-serif; color: #1D1D1F; -webkit-font-smoothing: antialiased;">
     
     <!-- Hero Header -->
     <section style="max-width: 1280px; margin: 0 auto; padding: clamp(40px, 6vw, 68px) clamp(18px, 4vw, 44px) clamp(16px, 2vw, 28px); text-align: center;">
         <div style="display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(0,0,0,.08); font-size: 12px; color: #424245; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.02);">
             <span style="width: 6px; height: 6px; border-radius: 50%; background: #34C759;"></span>
-            Curriculum · Interactive Sandbox Curricula
+            {{ open_count }} course{{ open_count|pluralize }} open now
         </div>
         <h1 style="margin: 0 0 16px; font-size: clamp(34px, 5.2vw, 62px); line-height: 1.02; letter-spacing: -.04em; font-weight: 600; color: #1D1D1F; text-wrap: balance;">
             Explore the Catalog
         </h1>
         <p style="margin: 0 auto; max-width: 580px; font-size: clamp(15px, 1.3vw, 17.5px); line-height: 1.5; color: #6E6E73; text-wrap: pretty;">
-            Accelerate your technical mastery with hands-on, premium courses in cybersecurity, artificial intelligence, and developer operations.
+            Short video lessons you can follow at your own pace, with a certificate when you finish.
         </p>
 
         <!-- Category Capsule Filters -->
         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 32px;">
-            <a href="?" style="font-size: 12.5px; font-weight: 500; padding: 7px 16px; border-radius: 999px; transition: all .15s ease; border: 1px solid {% if not current_category %}#1D1D1F{% else %}rgba(0,0,0,.12){% endif %}; background: {% if not current_category %}#1D1D1F{% else %}#fff{% endif %}; color: {% if not current_category %}#fff{% else %}#424245{% endif %}; text-decoration: none;">
+            <a href="?" class="cl-pill{% if not current_category %} on{% endif %}" style="font-size: 12.5px; font-weight: 500; padding: 7px 16px; border-radius: 999px; transition: all .15s ease; border: 1px solid {% if not current_category %}#1D1D1F{% else %}rgba(0,0,0,.12){% endif %}; background: {% if not current_category %}#1D1D1F{% else %}#fff{% endif %}; color: {% if not current_category %}#fff{% else %}#424245{% endif %}; text-decoration: none;">
                 All Courses
             </a>
             {% for cat in categories %}
-            <a href="?category={{ cat.slug }}" style="font-size: 12.5px; font-weight: 500; padding: 7px 16px; border-radius: 999px; transition: all .15s ease; border: 1px solid {% if current_category == cat.slug %}#1D1D1F{% else %}rgba(0,0,0,.12){% endif %}; background: {% if current_category == cat.slug %}#1D1D1F{% else %}#fff{% endif %}; color: {% if current_category == cat.slug %}#fff{% else %}#424245{% endif %}; text-decoration: none;">
+            <a href="?category={{ cat.slug }}" class="cl-pill{% if current_category == cat.slug %} on{% endif %}" style="font-size: 12.5px; font-weight: 500; padding: 7px 16px; border-radius: 999px; transition: all .15s ease; border: 1px solid {% if current_category == cat.slug %}#1D1D1F{% else %}rgba(0,0,0,.12){% endif %}; background: {% if current_category == cat.slug %}#1D1D1F{% else %}#fff{% endif %}; color: {% if current_category == cat.slug %}#fff{% else %}#424245{% endif %}; text-decoration: none;">
                 {{ cat.name }}
             </a>
-            {% empty %}
-            <span style="font-size: 12.5px; color: #86868B;">No categories available.</span>
             {% endfor %}
         </div>
     </section>
 
     <!-- Course Grid Section -->
     <section style="max-width: 1280px; margin: 0 auto; padding: clamp(20px, 3vw, 36px) clamp(18px, 4vw, 44px) clamp(50px, 7vw, 90px);">
-        <div id="courses-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+        <div id="courses-grid"{% if courses|length == 1 %} class="cl-solo"{% endif %} style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
             {% for course in courses %}
-            <div class="tf-curtain course-card-apple" onclick="window.location.href='{% url 'courses:detail' course.id %}';" style="cursor: pointer;" data-title="{{ course.title|lower }}" data-category="{{ course.category.name|lower }}" data-difficulty="{{ course.difficulty|lower }}">
+            <div class="tf-curtain course-card-apple" data-title="{{ course.title|lower }}" data-category="{{ course.category.name|lower }}" data-difficulty="{{ course.difficulty|lower }}">
                 
                 <!-- Thumbnail Art & Badges -->
-                <div style="position: relative; aspect-ratio: 16/9; width: 100%; overflow: hidden; background: #1a2332;">
+                <div class="cl-art" style="position: relative; aspect-ratio: 16/9; width: 100%; overflow: hidden; background: #1a2332;">
                     {% with cover=course.cover_url %}{% if cover %}
-                    <img src="{{ cover }}" alt="{{ course.title }}" style="width: 100%; height: 100%; object-fit: cover;" />
+                    <img src="{{ cover }}" alt="" style="width: 100%; height: 100%; object-fit: cover;" />
                     {% else %}
                     <div style="width: 100%; height: 100%; background: linear-gradient(135deg, #1c2738 0%, #0d1522 100%); display: flex; align-items: center; justify-content: center; position: relative;">
                         <span style="font-family: ui-monospace, monospace; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.55); font-weight: 600;">
@@ -82,18 +115,18 @@
                 </div>
 
                 <!-- Card Body -->
-                <div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
+                <div class="cl-body" style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
                     <!-- Meta Subtitle -->
                     <div style="font-size: 11px; color: #86868B; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                         {% if course.category %}<span>{{ course.category.name }}</span>
                         <span>·</span>{% endif %}
                         <span>{{ course.difficulty }}</span>
                         <span>·</span>
-                        <span>{{ course.instructor }}</span>
-                        <span>·</span>
-                        <span>{{ course.total_duration_hours }}h</span>
-                        <span>·</span>
-                        <span>{{ course.total_lessons }} lessons</span>
+                        <span>{{ course.lesson_count }} lesson{{ course.lesson_count|pluralize }}</span>
+                        {% if course.length != '0 min' %}<span>·</span>
+                        <span>{{ course.length }}</span>{% endif %}
+                        {% if course.rating %}<span>·</span>
+                        <span aria-label="Rated {{ course.rating|floatformat:1 }} out of 5">★ {{ course.rating|floatformat:1 }}</span>{% endif %}
                     </div>
 
                     <!-- Title -->
@@ -108,41 +141,45 @@
                         {{ course.description }}
                     </p>
 
+                    <ul class="cl-modules">
+                        {% for module in course.modules.all|slice:":5" %}<li><b>{{ forloop.counter|stringformat:"02d" }}</b>{{ module.title }}</li>{% endfor %}
+                    </ul>
+
+                    {% if course.my_progress is not None %}
+                    <div class="cl-bar" role="progressbar" aria-label="Your progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ course.my_progress }}"><i style="width: {{ course.my_progress }}%"></i></div>
+                    {% endif %}
+
                     <!-- Footer Row (Price & Action Link) -->
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(0,0,0,.06);">
                         <div>
-                            {% if course.is_free %}
+                            {% if course.my_progress is not None %}
+                            <span style="font-size: 12.5px; font-weight: 600; color: #6E6E73;">{{ course.my_progress }}% done</span>
+                            {% elif course.is_free %}
                             <span style="font-size: 11px; font-weight: 700; color: #34C759; padding: 3px 8px; border-radius: 6px; background: rgba(52,199,89,.12); letter-spacing: .04em; text-transform: uppercase;">FREE</span>
                             {% else %}
                             <div style="display: flex; align-items: baseline; gap: 6px;">
                                 {% if course.discount_price %}
-                                <span style="font-size: 15px; font-weight: 600; color: #1D1D1F;">${{ course.discount_price }}</span>
-                                <span style="font-size: 11.5px; color: #86868B; text-decoration: line-through;">${{ course.price }}</span>
+                                <span style="font-size: 15px; font-weight: 600; color: #1D1D1F;">₹{{ course.discount_price }}</span>
+                                <span style="font-size: 11.5px; color: #86868B; text-decoration: line-through;">₹{{ course.price }}</span>
                                 {% else %}
-                                <span style="font-size: 15px; font-weight: 600; color: #1D1D1F;">${{ course.price }}</span>
+                                <span style="font-size: 15px; font-weight: 600; color: #1D1D1F;">₹{{ course.price }}</span>
                                 {% endif %}
                             </div>
                             {% endif %}
                         </div>
 
-                        <a href="{% url 'courses:detail' course.id %}" style="font-size: 12.5px; font-weight: 500; color: #0071E3; text-decoration: none; display: flex; align-items: center; gap: 4px;">
-                            View path →
-                        </a>
+                        <span class="cl-go" style="font-size: 13px; font-weight: 600; color: #0071E3;">
+                            {% if course.my_progress is None %}{% if course.is_free %}Start free{% else %}View course{% endif %}{% elif course.my_progress >= 100 %}Watch again{% else %}Continue{% endif %} →
+                        </span>
                     </div>
                 </div>
             </div>
             {% empty %}
-            <div style="grid-column: 1 / -1; padding: 60px 20px; text-align: center; background: #fff; border-radius: 20px; border: 1px solid rgba(0,0,0,.07); max-width: 520px; margin: 30px auto;">
-                <div style="width: 48px; height: 48px; border-radius: 50%; background: #F2F2F5; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
-                    <svg style="width: 24px; height: 24px; color: #86868B;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-                    </svg>
-                </div>
-                <h3 style="margin: 0 0 6px; font-size: 18px; font-weight: 600; color: #1D1D1F;">No courses in this track</h3>
-                <p style="margin: 0 0 20px; font-size: 13.5px; color: #6E6E73;">We're continuously dropping new learning paths. Explore all courses or check back soon.</p>
-                <a href="?" style="display: inline-block; font-size: 13px; font-weight: 500; padding: 9px 22px; border-radius: 999px; background: #1D1D1F; color: #fff; text-decoration: none;">
-                    View all courses
-                </a>
+            <div class="cl-none">
+                <img src="{% static 'images/about/flick-peek.webp' %}" width="520" height="503" alt="Flick the fox peeking over the card">
+                <h3 style="margin: 0 0 6px; font-size: 18px; font-weight: 600; color: #1D1D1F;">No courses here yet</h3>
+                <p style="margin: 0 0 20px; font-size: 13.5px; color: #6E6E73;">Tell us what you would like to learn next.</p>
+                <a href="{% url 'core:contact' %}?about=Course%20idea" style="display: inline-block; font-size: 13.5px; font-weight: 600; padding: 10px 22px; border-radius: 999px; background: #0071E3; color: #fff; text-decoration: none;">Suggest a course</a>
             </div>
             {% endfor %}
         </div>

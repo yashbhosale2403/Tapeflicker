@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
-from courses.models import Certificate, Enrollment, LiveClass, UserLessonProgress
+from courses.models import Certificate, CourseReview, Enrollment, LiveClass, UserLessonProgress
 
 AVATAR_CHOICES = {f"/static/images/avatars/avatar_{n}.png" for n in range(1, 16)}
 
@@ -16,7 +16,7 @@ def dashboard_home(request):
     # Continue Learning (Last accessed active course)
     continue_learning = enrollments.order_by('-last_accessed_at').first()
     
-    live_classes = LiveClass.current(
+    live_classes = LiveClass.for_students(
         course__enrollments__user=request.user, course__enrollments__is_active=True
     )
 
@@ -26,6 +26,7 @@ def dashboard_home(request):
         'in_progress_courses': in_progress_courses,
         'completed_courses_list': enrollments.filter(progress=100),
         'completed_courses': completed_courses,
+        'reviewed_course_ids': set(CourseReview.objects.filter(user=request.user).values_list('course_id', flat=True)),
         'continue_learning': continue_learning,
     })
 
@@ -49,7 +50,12 @@ def certificate_view(request, number):
     celebrate = request.session.get('new_certificate') == certificate.number
     if celebrate:
         del request.session['new_certificate']
-    return render(request, 'dashboard/certificate.html', {'certificate': certificate, 'celebrate': celebrate})
+    return render(request, 'dashboard/certificate.html', {
+        'certificate': certificate,
+        'celebrate': celebrate,
+        'my_review': CourseReview.objects.filter(user=request.user, course=certificate.course).first(),
+        'reviewer_name': CourseReview.public_name(request.user),
+    })
 
 @login_required(login_url='accounts:login')
 def settings_view(request):

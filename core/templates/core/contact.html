@@ -1,180 +1,152 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Contact Us | Tapeflicker{% endblock %}
+{% block title %}Contact | Tapeflicker{% endblock %}
 
 {% block content %}
+{% include 'core/_flick_style.html' %}
 <style>
-  .contact-input-apple {
-    width: 100%;
-    background: #F9F9FB;
-    border: 1px solid rgba(0,0,0,.12);
-    border-radius: 12px;
-    padding: 12px 16px;
-    font-size: 14px;
-    color: #1D1D1F;
-    outline: none;
-    transition: border-color .15s ease, box-shadow .15s ease;
-    font-family: inherit;
+  .ct-wrap { gap: clamp(20px, 2.4vw, 28px); }
+  .ct-stage { grid-template-columns: 1fr minmax(0, 500px); align-items: center; gap: clamp(20px, 4vw, 56px); padding-right: clamp(20px, 4vw, 56px); }
+  .ct-stage h1 { font-size: clamp(38px, 5vw, 62px); }
+
+  /* Flick holds on to the top edge of the form: 7.5% of the picture hangs over it */
+  .ct-form { position: relative; padding: 32px 0 40px; }
+  .ab .ct-peek { position: relative; z-index: 2; width: min(54%, 250px); margin: 0 auto -4.05%; pointer-events: none; }
+  .ct-card { position: relative; z-index: 1; overflow: hidden; border-radius: 24px; padding: clamp(26px, 3vw, 36px); background: var(--card); color: var(--ink); box-shadow: 0 24px 50px rgba(20,20,90,.28); }
+  .ct-card form { display: grid; gap: 16px; }
+  .ct-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ct-card label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .ct-field { width: 100%; box-sizing: border-box; padding: 12px 15px; border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); font: inherit; font-size: 16px; }
+  .ab { --field: #F6F6FA; --field-line: rgba(0,0,0,.14); }
+  html[data-theme="dark"] .ab { --field: #202028; --field-line: rgba(255,255,255,.16); }
+  html[data-theme="dark"] .ab .ct-field { background: var(--field) !important; border-color: var(--field-line) !important; }
+  .ab .ct-field:focus { outline: 3px solid rgba(84,87,219,.35); border-color: #5457DB !important; }
+  .ct-field::placeholder { color: var(--soft); opacity: .75; }
+  textarea.ct-field { resize: vertical; min-height: 116px; display: block; }
+  .ct-send { width: 100%; justify-content: center; border: 0; font-family: inherit; cursor: pointer; }
+  .ct-send:disabled { opacity: .65; cursor: wait; }
+  .ct-error { padding: 12px 15px; border-radius: 12px; background: rgba(255,59,48,.12); color: #C9221A; font-size: 14px; }
+  html[data-theme="dark"] .ct-error { color: #FF8A82; }
+  .ct-error[hidden], .ct-done[hidden] { display: none; }
+
+  .ct-done { position: absolute; inset: 0; z-index: 3; padding: 24px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .ab .ct-done img { height: 190px; width: auto; margin-bottom: 16px; }
+  .ct-done h2 { font-size: 26px; }
+  .ab .ab-stage .ct-done h2 { color: var(--ink) !important; }
+  .ab .ab-stage .ct-done p { margin: 8px 0 20px; font-size: 15px; color: var(--soft) !important; }
+
+  .ct-ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .ct-way { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 20px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; transition: transform .2s; }
+  .ct-way:hover { transform: translateY(-2px); }
+  .ct-way:focus-visible { outline: 3px solid #5457DB; outline-offset: 3px; }
+  .ct-way svg { flex: none; width: 28px; height: 28px; color: #E9691F; }
+  .ct-way span { min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }
+  .ct-way b { display: block; font-size: 16px; font-weight: 600; color: var(--ink); }
+
+  @media (max-width: 1080px) { .ct-ways { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 860px) {
+    .ct-stage { grid-template-columns: 1fr; gap: 0; padding-right: 0; }
+    .ct-stage .ab-stage-copy { padding: 32px 24px 0; }
+    .ct-form { width: min(100% - 32px, 520px); margin: 0 auto; padding: 24px 0 28px; }
   }
-  .contact-input-apple:focus {
-    border-color: #0071E3;
-    box-shadow: 0 0 0 3px rgba(0,113,227,.12);
-  }
+  @media (max-width: 520px) { .ct-two, .ct-ways { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .ct-way { transition: none; } }
 </style>
 
-<div style="background: #FBFBFD; min-height: 90vh; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, sans-serif; color: #1D1D1F; -webkit-font-smoothing: antialiased;">
-    <div style="max-width: 1280px; margin: 0 auto; padding: clamp(16px, 2.5vw, 32px) clamp(18px, 4vw, 44px) clamp(40px, 5vw, 60px);">
-        
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 40px; align-items: start;">
-            
-            <!-- Left Column: Information -->
-            <div style="padding-top: 10px;">
-                <div style="display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(0,0,0,.08); font-size: 12px; color: #424245; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.02);">
-                    <span style="width: 6px; height: 6px; border-radius: 50%; background: #0071E3;"></span>
-                    Get in Touch
-                </div>
-                <h1 style="margin: 0 0 16px; font-size: clamp(32px, 4.8vw, 54px); line-height: 1.05; letter-spacing: -.04em; font-weight: 600; color: #1D1D1F; text-wrap: balance;">
-                    Let's build something great.
-                </h1>
-                <p style="margin: 0 0 32px; font-size: 15px; line-height: 1.5; color: #6E6E73; max-width: 440px;">
-                    Have questions about our bootcamps, need technical support, or want to explore enterprise training? Drop us a line.
-                </p>
+<div class="ab">
+  <div class="ab-wrap ct-wrap">
 
-                <!-- Contact Info Boxes -->
-                <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <div style="padding: 18px 20px; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); display: flex; align-items: center; gap: 14px;">
-                        <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(0,113,227,.08); color: #0071E3; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-                        </div>
-                        <div>
-                            <div style="font-size: 14px; font-weight: 600; color: #1D1D1F;">Email Us</div>
-                            <div style="font-size: 13px; color: #6E6E73;">tapeflicker8411@gmail.com</div>
-                        </div>
-                    </div>
+    <section class="ab-stage ct-stage">
+      <div class="ab-stage-copy">
+        <h1>Got a question? Ask us.</h1>
+        <p>Stuck on a lesson, unsure about a course, or have an idea for a video? Write it down here and it comes straight to the Tapeflicker team.</p>
+      </div>
 
-                    <div style="padding: 18px 20px; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); display: flex; align-items: center; gap: 14px;">
-                        <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(99,102,241,.08); color: #6366F1; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"></path></svg>
-                        </div>
-                        <div>
-                            <div style="font-size: 14px; font-weight: 600; color: #1D1D1F;">Community Support</div>
-                            <div style="font-size: 13px; color: #6E6E73;">Join our active community chat</div>
-                        </div>
-                    </div>
-                </div>
+      <div class="ct-form">
+        <img class="ct-peek" src="{% static 'images/about/flick-peek.webp' %}" width="520" height="503" alt="Flick the fox peeking over the top of the contact form">
+        <div class="ct-card">
+          <form id="contact-form" method="POST">
+            {% csrf_token %}
+            <div class="ct-two">
+              <div>
+                <label for="name">Your name</label>
+                <input class="ct-field" type="text" name="name" id="name" maxlength="100" autocomplete="name" required>
+              </div>
+              <div>
+                <label for="email">Your email</label>
+                <input class="ct-field" type="email" name="email" id="email" maxlength="254" autocomplete="email" required>
+              </div>
             </div>
-
-            <!-- Right Column: Contact Form Card -->
-            <div style="border-radius: 24px; background: #fff; border: 1px solid rgba(0,0,0,.08); box-shadow: 0 10px 40px rgba(0,0,0,.04); padding: clamp(24px, 4vw, 36px); position: relative; overflow: hidden;">
-                
-                <!-- Success Alert Overlay -->
-                <div id="success-state" style="display: none; position: absolute; inset: 0; background: #fff; z-index: 20; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px;">
-                    <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(52,199,89,.12); color: #34C759; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                        <svg style="width: 28px; height: 28px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                    </div>
-                    <h3 style="margin: 0 0 6px; font-size: 20px; font-weight: 600; color: #1D1D1F;">Message Sent!</h3>
-                    <p style="margin: 0 0 24px; font-size: 13.5px; color: #6E6E73; max-width: 320px;">Thanks for reaching out. We've received your message and will respond shortly.</p>
-                    <button id="reset-btn" style="font-size: 13px; font-weight: 500; padding: 10px 24px; border-radius: 999px; background: #1D1D1F; color: #fff; border: 0; cursor: pointer;">Send Another Message</button>
-                </div>
-
-                <!-- Error Alert -->
-                <div id="error-alert" style="display: none; margin-bottom: 20px; padding: 12px 16px; border-radius: 12px; background: rgba(255,59,48,.1); border: 1px solid rgba(255,59,48,.2); color: #FF3B30; font-size: 13px;">
-                    <span id="error-msg">Something went wrong. Please try again.</span>
-                </div>
-
-                <form id="contact-form" method="POST" style="display: flex; flex-direction: column; gap: 20px;">
-                    {% csrf_token %}
-
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
-                        <div>
-                            <label for="name" style="display: block; font-size: 12.5px; font-weight: 600; color: #1D1D1F; margin-bottom: 6px;">Full Name</label>
-                            <input type="text" name="name" id="name" required class="contact-input-apple" placeholder="Jane Doe">
-                        </div>
-                        <div>
-                            <label for="email" style="display: block; font-size: 12.5px; font-weight: 600; color: #1D1D1F; margin-bottom: 6px;">Email Address</label>
-                            <input type="email" name="email" id="email" required class="contact-input-apple" placeholder="you@example.com">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="subject" style="display: block; font-size: 12.5px; font-weight: 600; color: #1D1D1F; margin-bottom: 6px;">Subject</label>
-                        <input type="text" name="subject" id="subject" required class="contact-input-apple" placeholder="How can we help?">
-                    </div>
-
-                    <div>
-                        <label for="message" style="display: block; font-size: 12.5px; font-weight: 600; color: #1D1D1F; margin-bottom: 6px;">Your Message</label>
-                        <textarea name="message" id="message" rows="4" required class="contact-input-apple" style="resize: vertical;" placeholder="Write your message..."></textarea>
-                    </div>
-
-                    <button type="submit" id="submit-btn" style="width: 100%; padding: 13px; border-radius: 999px; background: #1D1D1F; color: #fff; font-size: 14px; font-weight: 500; border: 0; cursor: pointer; transition: background .15s ease; margin-top: 8px;">
-                        <span id="btn-text">Transmit Message →</span>
-                    </button>
-                </form>
+            <div>
+              <label for="subject">What is it about?</label>
+              <input class="ct-field" type="text" name="subject" id="subject" value="{{ subject }}" maxlength="200" required>
             </div>
-            
+            <div>
+              <label for="message">Your message</label>
+              <textarea class="ct-field" name="message" id="message" rows="4" required></textarea>
+            </div>
+            <div class="ct-error" id="contact-error" role="alert" hidden></div>
+            <button class="ab-btn sun ct-send" id="contact-send" type="submit">Send message</button>
+          </form>
+
+          <div class="ct-done" id="contact-done" role="status" hidden>
+            <img src="{% static 'images/about/flick-ride.webp' %}" width="445" height="700" alt="">
+            <h2 id="contact-done-title" tabindex="-1" style="outline: none;">Message sent!</h2>
+            <p>Thanks for writing. We'll reply to your email.</p>
+            <button class="ab-btn sun ct-send" id="contact-again" type="button" style="width: auto;">Send another</button>
+          </div>
         </div>
-    </div>
+      </div>
+    </section>
+
+    <section class="ct-ways" aria-label="Other ways to reach us">
+      <a class="ct-way" href="mailto:tapeflicker8411@gmail.com">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.500 8 5.500 8-5.500"/></svg>
+        <span><b>Email</b>tapeflicker8411@gmail.com</span>
+      </a>
+      <a class="ct-way" href="{% url 'chat:hub' %}">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4a1.500 1.500 0 0 0-1.500 1.500v10A1.500 1.500 0 0 0 4 17h3v4l5-4h8a1.500 1.500 0 0 0 1.500-1.500v-10A1.500 1.500 0 0 0 20 4Z"/><path d="M7.500 9h9M7.500 12.500h5"/></svg>
+        <span><b>Course chat</b>For students in a course</span>
+      </a>
+      <a class="ct-way" href="https://www.instagram.com/tapeflicker.official/" target="_blank" rel="noopener">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.300" cy="6.700" r=".6" fill="currentColor"/></svg>
+        <span><b>Instagram</b>@tapeflicker.official</span>
+      </a>
+      <a class="ct-way" href="https://www.linkedin.com/company/tapeflicker/" target="_blank" rel="noopener">
+        <svg fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.980 3.500a2.250 2.250 0 1 1 0 4.500 2.250 2.250 0 0 1 0-4.500ZM3 9.500h4V21H3zM9.500 9.500h3.800v1.600c.6-1 1.900-1.900 3.700-1.900 3.700 0 4.500 2.300 4.500 5.500V21h-4v-5.600c0-1.500-.2-2.800-1.900-2.800s-2.100 1.300-2.100 2.700V21h-4z"/></svg>
+        <span><b>LinkedIn</b>Tapeflicker</span>
+      </a>
+    </section>
+
+  </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const form = document.getElementById('contact-form');
-        const submitBtn = document.getElementById('submit-btn');
-        const btnText = document.getElementById('btn-text');
-        const successState = document.getElementById('success-state');
-        const errorAlert = document.getElementById('error-alert');
-        const errorMsg = document.getElementById('error-msg');
-        const resetBtn = document.getElementById('reset-btn');
+  (() => {
+    const $ = id => document.getElementById(id);
+    const form = $('contact-form'), send = $('contact-send'), error = $('contact-error'), done = $('contact-done');
+    const busy = on => { send.disabled = on; send.textContent = on ? 'Sending…' : 'Send message'; };
 
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            errorAlert.style.display = 'none';
-            
-            btnText.innerText = 'Sending...';
-            submitBtn.disabled = true;
-            submitBtn.style.opacity = '0.7';
-
-            const formData = new FormData(form);
-
-            try {
-                const csrfToken = form.querySelector('[name=csrfmiddlewaretoken]').value;
-                const response = await fetch(window.location.href, {
-                    method: "POST",
-                    body: formData,
-                    headers: {
-                        'X-CSRFToken': csrfToken,
-                        'Accept': 'application/json'
-                    }
-                });
-
-                const result = await response.json();
-
-                if (response.ok && result.success === true) {
-                    successState.style.display = 'flex';
-                } else {
-                    throw new Error(result.message || "Failed to submit form");
-                }
-            } catch (error) {
-                errorMsg.innerText = "Transmission failed. " + error.message;
-                errorAlert.style.display = 'block';
-                
-                btnText.innerText = 'Transmit Message →';
-                submitBtn.disabled = false;
-                submitBtn.style.opacity = '1';
-            }
-        });
-
-        resetBtn.addEventListener('click', () => {
-            form.reset();
-            successState.style.display = 'none';
-            btnText.innerText = 'Transmit Message →';
-            submitBtn.disabled = false;
-            submitBtn.style.opacity = '1';
-        });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      error.hidden = true;
+      busy(true);
+      let problem = "Your message wasn't sent. Please check your internet and try again.";
+      try {
+        const response = await fetch(location.pathname, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        problem = "Your message wasn't sent. Please reload the page and try again.";
+        const result = await response.json();
+        problem = result.success ? '' : result.message || problem;
+      } catch (_) { /* the problem text above says what to do */ }
+      busy(false);
+      if (problem) { error.textContent = problem; error.hidden = false; return; }
+      form.reset(); form.inert = true;
+      done.hidden = false; $('contact-done-title').focus({ preventScroll: true });
     });
+    $('contact-again').addEventListener('click', () => { done.hidden = true; form.inert = false; $('name').focus(); });
+  })();
 </script>
 {% endblock %}
-

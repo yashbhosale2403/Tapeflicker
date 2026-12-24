@@ -1,8 +1,12 @@
 import json
 
+from django.core.exceptions import ValidationError
 from django.shortcuts import render, get_object_or_404
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import strip_tags
+from django.utils.text import Truncator
 from courses.models import Course, Category
 from .models import Event, Testimonial, HeroSection, Stat, AboutPage, ContactMessage
 
@@ -34,6 +38,21 @@ def _course_cards():
     return cards
 
 
+def _event_cards():
+    """The next events from the Main Dashboard, as the home page's cards need them."""
+    colors = {'Workshop': '#0071E3', 'Bootcamp': '#0071E3', 'AMA Session': '#34C759'}
+    return [{
+        'tag': event.event_type,
+        'tagColor': colors.get(event.event_type, '#FF3B30'),
+        'date': date_format(event.date, 'j M Y'),
+        'title': event.title,
+        'desc': Truncator(' '.join(strip_tags(event.description).split())).chars(110),
+        'seats': f'With {event.instructor}' if event.instructor else '',
+        'btnLabel': 'View event',
+        'url': reverse('core:event_detail', args=[event.id]),
+    } for event in Event.objects.filter(is_active=True, date__gte=timezone.now()).order_by('date')[:3]]
+
+
 def _script_json(value):
     """JSON that is safe to print inside a <script> tag."""
     return json.dumps(value).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
@@ -59,6 +78,7 @@ def home(request):
             
     context = {
         'course_cards_json': _script_json(_course_cards()),
+        'event_cards_json': _script_json(_event_cards()),
         'featured_courses': featured_courses,
         'categories': categories,
         'upcoming_events': upcoming_events,
@@ -71,39 +91,58 @@ def home(request):
 
 def about(request):
     about_content = AboutPage.objects.filter(is_active=True).first()
-    return render(request, 'core/about.html', {'about': about_content})
+    return render(request, 'core/about.html', {'about': about_content, 'courses': _course_cards()[:3]})
 
 from tapeflicker_proj.decorators import ratelimit
 
 @ratelimit('contact', limit=3, period=60)
+def _receive_message(request):
+    from django.http import JsonResponse
+    name = request.POST.get('name', '').strip()
+    email = request.POST.get('email', '').strip()
+    subject = request.POST.get('subject', '').strip()
+    message = request.POST.get('message', '').strip()
+
+    if not (name and email and subject and message):
+        return JsonResponse({'success': False, 'message': 'Please fill in all the fields.'}, status=400)
+    contact_message = ContactMessage(name=name, email=email, subject=subject, message=message)
+    try:
+        contact_message.full_clean()
+    except ValidationError as error:
+        reason = 'Please check your email address.' if 'email' in error.message_dict else 'Your name or subject is too long.'
+        return JsonResponse({'success': False, 'message': reason}, status=400)
+    contact_message.save()
+    return JsonResponse({'success': True})
+
+
 def contact(request):
     if request.method == 'POST':
-        from django.http import JsonResponse
-        name = request.POST.get('name', '').strip()
-        email = request.POST.get('email', '').strip()
-        subject = request.POST.get('subject', '').strip()
-        message = request.POST.get('message', '').strip()
+        return _receive_message(request)
+    # Links such as an event's "I'm interested" fill in the subject
+    return render(request, 'core/contact.html', {'subject': request.GET.get('about', '')[:200]})
 
-        if name and email and subject and message:
-            ContactMessage.objects.create(
-                name=name,
-                email=email,
-                subject=subject,
-                message=message
-            )
-            return JsonResponse({'success': True})
-        return JsonResponse({'success': False, 'error': 'All fields are required.'}, status=400)
-    return render(request, 'core/contact.html')
+# Events have no end time, so one counts as live for this long after it starts
+EVENT_LIVE_HOURS = 3
+
 
 def event_list(request):
+    now = timezone.now()
     event_type = request.GET.get('type', 'all')
-    events = Event.objects.filter(is_active=True).order_by('date')
+    events = Event.objects.filter(
+        is_active=True, date__gt=now - timezone.timedelta(hours=EVENT_LIVE_HOURS),
+    ).order_by('date')
     
     if event_type and event_type != 'all':
         events = events.filter(event_type=event_type)
         
-    return render(request, 'core/event_list.html', {'events': events})
+    return render(request, 'core/event_list.html', {'events': events, 'now': now})
 
 def event_detail(request, id):
     event = get_object_or_404(Event, id=id, is_active=True)
-    return render(request, 'core/event_detail.html', {'event': event})
+    now = timezone.now()
+    return render(request, 'core/event_detail.html', {
+        'event': event,
+        'now': now,
+        'ended': event.date <= now - timezone.timedelta(hours=EVENT_LIVE_HOURS),
+        'live_hours': EVENT_LIVE_HOURS,
+    })

@@ -4,177 +4,143 @@
 {% block title %}About | Tapeflicker{% endblock %}
 
 {% block content %}
+{% include 'core/_flick_style.html' %}
 <style>
-  .tf-curtain {
-    transform-origin: top center;
-    transform: scaleY(0);
-    opacity: 0;
+  .ab-split { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+  .ab-split .ab-text { margin-top: 18px; }
+  .ab-video { width: 100%; aspect-ratio: 16 / 9; border-radius: 22px; background: #0E0E10; display: block; box-shadow: 0 24px 60px rgba(20,20,80,.18); }
+
+  .ab-ways { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 30px; }
+  .ab-way { padding: 24px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+  .ab-way svg { width: 30px; height: 30px; color: #E9691F; margin-bottom: 18px; }
+  .ab-way p { margin-top: 8px; font-size: 14.5px; line-height: 1.5; color: var(--soft); }
+
+  .ab-story { grid-template-columns: .8fr 1.2fr; }
+  .ab .ab-story img { width: auto; height: clamp(300px, 36vw, 460px); margin: 0 auto; }
+
+  .ab-course { display: grid; grid-template-columns: 300px 1fr auto; gap: 24px; align-items: center; margin-top: 24px; padding: 16px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; transition: transform .2s; }
+  .ab-course:hover { transform: translateY(-2px); }
+  .ab .ab-course img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+  .ab-course p { margin-top: 6px; font-size: 14.5px; color: var(--soft); }
+  .ab-course b { padding-right: 14px; font-size: 15px; font-weight: 600; color: #0071E3; white-space: nowrap; }
+  html[data-theme="dark"] .ab-course b { color: #4DA8FF; }
+
+  .ab-end h2 { font-size: clamp(30px, 4.2vw, 52px); font-weight: 700; }
+  .ab .ab-end .ab-stage-flick img { height: clamp(240px, 27vw, 350px); }
+
+  @media (max-width: 1000px) { .ab-ways { grid-template-columns: 1fr 1fr; } .ab-course { grid-template-columns: 220px 1fr; } .ab-course b { grid-column: 2; } }
+  @media (max-width: 760px) {
+    .ab-split, .ab-story { grid-template-columns: 1fr; }
+    .ab .ab-story img { height: 280px; }
+    .ab-course { grid-template-columns: 1fr; gap: 14px; }
+    .ab-course > div, .ab-course b { grid-column: 1; padding: 0 6px; }
   }
-  .tf-curtain.tf-in {
-    animation: tf-grow 1.15s cubic-bezier(.22,1,.36,1) forwards;
-  }
-  @keyframes tf-grow {
-    from { transform: scaleY(0); opacity: 0; }
-    to { transform: scaleY(1); opacity: 1; }
-  }
-  .about-card-apple {
-    border-radius: 18px;
-    background: #fff;
-    border: 1px solid rgba(0,0,0,.07);
-    padding: 28px 30px;
-    transition: box-shadow .2s cubic-bezier(.22,1,.36,1), transform .2s cubic-bezier(.22,1,.36,1);
-  }
-  .about-card-apple:hover {
-    box-shadow: 0 14px 30px rgba(0,0,0,.08);
-    transform: translateY(-2px);
-  }
+  @media (max-width: 480px) { .ab-ways { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .ab-course { transition: none; } }
 </style>
 
-<div style="background: #FBFBFD; min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Helvetica, sans-serif; color: #1D1D1F; -webkit-font-smoothing: antialiased;">
-    <div style="max-width: 1280px; margin: 0 auto; padding: clamp(40px, 6vw, 68px) clamp(18px, 4vw, 44px) clamp(50px, 7vw, 90px);">
-        
-        <!-- 1. EDITORIAL HEADER SECTION -->
-        <div style="text-align: center; max-width: 780px; margin: 0 auto 60px;" class="tf-curtain">
-            <div style="display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 9px; border-radius: 999px; background: #fff; border: 1px solid rgba(0,0,0,.08); font-size: 12px; color: #424245; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.02);">
-                <span style="width: 6px; height: 6px; border-radius: 50%; background: #0071E3;"></span>
-                Est. 2023 · Pune, Maharashtra
-            </div>
-            <h1 style="margin: 0 0 16px; font-size: clamp(34px, 5.2vw, 62px); line-height: 1.02; letter-spacing: -.04em; font-weight: 600; color: #1D1D1F; text-wrap: balance;">
-                Democratizing Technical Mastery
-            </h1>
-            <p style="margin: 0 auto; max-width: 640px; font-size: clamp(15px, 1.3vw, 17.5px); line-height: 1.5; color: #6E6E73; text-wrap: pretty;">
-                We believe premium engineering education shouldn't be gated behind exorbitant price tags. Tapeflicker builds hands-on learning experiences for developers, ethical hackers, and AI architects.
-            </p>
+<div class="ab">
+  <div class="ab-wrap">
+
+    <section class="ab-stage">
+      <div class="ab-stage-copy">
+        <h1>Hi, I'm Flick.<br>I make tech easy.</h1>
+        <p>I'm the fox with a film reel for a tail, and your teacher at Tapeflicker. I take big topics and turn them into short videos you'll remember.</p>
+        <div class="ab-row">
+          <a class="ab-btn sun" href="{% url 'courses:list' %}">See the courses</a>
+          <a class="ab-btn clear" href="#watch">Watch me teach</a>
         </div>
+      </div>
+      <picture class="ab-stage-flick">
+        <source media="(prefers-reduced-motion: reduce)" srcset="{% static 'images/about/flick-hello.webp' %}">
+        <img src="{% static 'images/about/flick-wave.webp' %}" width="408" height="480" alt="Flick, an orange 3D fox with a film reel tail, waving hello">
+      </picture>
+    </section>
 
-        <div style="height: 1px; background: rgba(0,0,0,.06); margin: 48px auto; max-width: 1000px;"></div>
-
-        <!-- 2. FOUNDER-DRIVEN NARRATIVE -->
-        <div style="max-width: 800px; margin: 0 auto 80px;" class="tf-curtain">
-            <div style="font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #86868B; font-weight: 600; text-align: center; margin-bottom: 8px;">The Origin Story</div>
-            <h2 style="margin: 0 0 24px; font-size: clamp(24px, 3vw, 36px); line-height: 1.15; letter-spacing: -.035em; font-weight: 600; text-align: center; color: #1D1D1F;">
-                Bridging the gap between theory and execution.
-            </h2>
-            <div style="font-size: 15px; color: #424245; line-height: 1.6; display: flex; flex-direction: column; gap: 16px; margin-bottom: 36px;">
-                <p>
-                    In 2023, technology educator and builder <strong style="color: #1D1D1F;">Yash Bhosale</strong> founded Tapeflicker in Pune, Maharashtra. The vision was straightforward: traditional tech education was broken. Aspiring professionals were forced to choose between expensive bootcamps or static video tutorials that lacked practical application.
-                </p>
-                <p>
-                    The name <span style="font-family: ui-monospace, monospace; font-size: 12px; background: #F0F0F3; padding: 2px 7px; border-radius: 6px; color: #1D1D1F;">Tapeflicker</span> was inspired by the visual tracking instability of legacy VHS media. It serves as a reminder of how quickly tech systems evolve—and why learning methods must adapt. We transitioned from passive content consumption to active digital labs.
-                </p>
-                <p>
-                    Today, Tapeflicker is an integrated learning ecosystem. We combine active course curricula, live cyber workshops, and dynamic progress trackers to guide ambitious students from their first script to career placement.
-                </p>
-            </div>
-
-            <!-- Founder Quote Panel -->
-            <div style="padding: 24px 28px; border-radius: 20px; background: #fff; border: 1px solid rgba(0,0,0,.08); box-shadow: 0 6px 20px rgba(0,0,0,.03); position: relative; overflow: hidden;">
-                <p style="margin: 0 0 16px; font-size: 16px; line-height: 1.45; font-style: italic; color: #1D1D1F; font-weight: 500;">
-                    "Real competence isn't built by watching video players. It is built by breaking things, fixing sandbox configurations, and writing code in real-time."
-                </p>
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 36px; height: 36px; border-radius: 50%; background: #1D1D1F; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;">YB</div>
-                    <div>
-                        <div style="font-size: 13.5px; font-weight: 600; color: #1D1D1F;">Yash Bhosale</div>
-                        <div style="font-size: 11px; color: #86868B;">Founder, Tapeflicker</div>
-                    </div>
-                </div>
-            </div>
+    <section class="ab-split" id="watch" style="scroll-margin-top: 110px;">
+      <video class="ab-video" controls playsinline preload="none" poster="{% static 'images/about/video-poster.webp' %}" title="What is Tapeflicker?">
+        <source src="{% static 'videos/tapeflicker_demo.mp4' %}" type="video/mp4">
+      </video>
+      <div>
+        <h2>What is Tapeflicker? Flick explains.</h2>
+        <div class="ab-text">
+          <p>Watching tutorials is easy. Remembering them is hard. So Flick asks you questions, waits for your answer, and makes mistakes for you to spot.</p>
+          <p>This video takes a minute and a half, and shows how every lesson feels.</p>
         </div>
+      </div>
+    </section>
 
-        <div style="height: 1px; background: rgba(0,0,0,.06); margin: 48px auto; max-width: 1000px;"></div>
-
-        <!-- 3. PHILOSOPHY BENTO GRID -->
-        <div style="margin-bottom: 80px;">
-            <div style="text-align: center; max-width: 600px; margin: 0 auto 40px;" class="tf-curtain">
-                <div style="font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #86868B; font-weight: 600; margin-bottom: 6px;">Philosophy</div>
-                <h2 style="margin: 0; font-size: clamp(24px, 3vw, 36px); letter-spacing: -.035em; font-weight: 600; color: #1D1D1F;">Why Tapeflicker Exists</h2>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
-                <!-- Box 1 -->
-                <div class="tf-curtain about-card-apple" style="display: flex; flex-direction: column; justify-content: space-between;">
-                    <div>
-                        <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(0,113,227,.08); color: #0071E3; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
-                        </div>
-                        <h3 style="margin: 0 0 8px; font-size: 17px; font-weight: 600; color: #1D1D1F;">Adaptive Learning Methods</h3>
-                        <p style="margin: 0; font-size: 13px; color: #6E6E73; line-height: 1.5;">
-                            Instead of rigid tracks, our courses adjust. Build experience points (XP), complete daily targets, and unlock achievements as you build.
-                        </p>
-                    </div>
-                    <div style="margin-top: 24px; font-family: ui-monospace, monospace; font-size: 10px; color: #0071E3; letter-spacing: .06em; text-transform: uppercase; font-weight: 600;">01 / Dynamic Stats</div>
-                </div>
-
-                <!-- Box 2 -->
-                <div class="tf-curtain about-card-apple" style="display: flex; flex-direction: column; justify-content: space-between;">
-                    <div>
-                        <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(99,102,241,.08); color: #6366F1; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-                        </div>
-                        <h3 style="margin: 0 0 8px; font-size: 17px; font-weight: 600; color: #1D1D1F;">Sandbox Lab Focus</h3>
-                        <p style="margin: 0; font-size: 13px; color: #6E6E73; line-height: 1.5;">
-                            Cybersecurity and dev models require execution. Our platform prioritizes active command line simulations over static slide presentations.
-                        </p>
-                    </div>
-                    <div style="margin-top: 24px; font-family: ui-monospace, monospace; font-size: 10px; color: #6366F1; letter-spacing: .06em; text-transform: uppercase; font-weight: 600;">02 / Hands-on labs</div>
-                </div>
-
-                <!-- Box 3 -->
-                <div class="tf-curtain about-card-apple" style="display: flex; flex-direction: column; justify-content: space-between;">
-                    <div>
-                        <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(52,199,89,.08); color: #34C759; display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-                            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 005.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                        </div>
-                        <h3 style="margin: 0 0 8px; font-size: 17px; font-weight: 600; color: #1D1D1F;">Community Engagement</h3>
-                        <p style="margin: 0; font-size: 13px; color: #6E6E73; line-height: 1.5;">
-                            Every course features dedicated support channels. Learn alongside thousands of students globally and participate in live workshops.
-                        </p>
-                    </div>
-                    <div style="margin-top: 24px; font-family: ui-monospace, monospace; font-size: 10px; color: #34C759; letter-spacing: .06em; text-transform: uppercase; font-weight: 600;">03 / Peer Connection</div>
-                </div>
-            </div>
+    <section>
+      <h2>How you learn here</h2>
+      <div class="ab-ways">
+        <div class="ab-way">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+          <h3>Short lessons</h3>
+          <p>One idea per video. Stop halfway and carry on from the same spot later.</p>
         </div>
-
-        <div style="height: 1px; background: rgba(0,0,0,.06); margin: 48px auto; max-width: 1000px;"></div>
-
-        <!-- 4. COMPANY STATISTICS -->
-        <div style="padding: 40px 24px; border-radius: 20px; background: #fff; border: 1px solid rgba(0,0,0,.07); text-align: center;" class="tf-curtain">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; max-width: 900px; margin: 0 auto;">
-                <div>
-                    <div style="font-size: clamp(36px, 4vw, 48px); font-weight: 700; color: #0071E3; letter-spacing: -.03em;">10k+</div>
-                    <div style="font-size: 11px; font-family: ui-monospace, monospace; color: #86868B; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px;">Active Students Enrolled</div>
-                </div>
-                <div>
-                    <div style="font-size: clamp(36px, 4vw, 48px); font-weight: 700; color: #6366F1; letter-spacing: -.03em;">240+</div>
-                    <div style="font-size: 11px; font-family: ui-monospace, monospace; color: #86868B; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px;">Hours of Interactive Labs</div>
-                </div>
-                <div>
-                    <div style="font-size: clamp(36px, 4vw, 48px); font-weight: 700; color: #34C759; letter-spacing: -.03em;">98%</div>
-                    <div style="font-size: 11px; font-family: ui-monospace, monospace; color: #86868B; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px;">Curriculum Satisfaction</div>
-                </div>
-            </div>
+        <div class="ab-way">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.500 10.500 6-3.500v10l-6-3.500"/></svg>
+          <h3>Live classes</h3>
+          <p>Join on Google Meet or Zoom from your dashboard when a class is scheduled.</p>
         </div>
+        <div class="ab-way">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4a1.500 1.500 0 0 0-1.500 1.500v10A1.500 1.500 0 0 0 4 17h3v4l5-4h8a1.500 1.500 0 0 0 1.500-1.500v-10A1.500 1.500 0 0 0 20 4Z"/><path d="M7.500 9h9M7.500 12.500h5"/></svg>
+          <h3>Course chat</h3>
+          <p>Stuck? Ask in your course's chat, where your classmates are too.</p>
+        </div>
+        <div class="ab-way">
+          <svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="m8.500 14-1.500 7.500 5-2.700 5 2.700-1.500-7.500M9.700 9l1.600 1.600 3-3"/></svg>
+          <h3>Your certificate</h3>
+          <p>Finish every lesson and get a certificate with your name on it, ready to download.</p>
+        </div>
+      </div>
+    </section>
 
-    </div>
+    <section class="ab-split ab-story">
+      <img src="{% static 'images/about/flick-ride.webp' %}" width="445" height="700" loading="lazy" alt="Flick in a blue cape, balancing on his film reel">
+      <div>
+        <h2>Started in Pune, named after old tape</h2>
+        <div class="ab-text">
+          <p><strong>Yash Bhosale</strong> founded Tapeflicker in Pune, Maharashtra in 2023. Learning tech too often meant choosing between an expensive bootcamp and tutorials that never let you try anything yourself.</p>
+          <p>The name comes from the flicker of old VHS tapes. It's a reminder of how fast technology moves on, and that the way we learn should move with it.</p>
+          <p>That's also why Flick has a film reel for a tail.</p>
+        </div>
+      </div>
+    </section>
+
+    {% if courses %}
+    <section>
+      <h2>On Tapeflicker right now</h2>
+      {% for course in courses %}
+      <a class="ab-course" href="{{ course.url }}">
+        {% if course.cover %}<img src="{{ course.cover }}" width="1280" height="720" loading="lazy" alt="">{% else %}<img src="{% static 'images/about/video-poster.webp' %}" width="1280" height="720" loading="lazy" alt="">{% endif %}
+        <div>
+          <h3>{{ course.title }}</h3>
+          <p>{{ course.meta }} · {{ course.length }} · {{ course.price }}</p>
+        </div>
+        <b>{{ course.cta }}</b>
+      </a>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="ab-stage ab-end">
+      <div class="ab-stage-copy">
+        <h2>Come and learn with us</h2>
+        <p>Follow Tapeflicker for new videos and course news, or write to us if you have a question.</p>
+        <div class="ab-row">
+          <a class="ab-btn sun" href="https://www.instagram.com/tapeflicker.official/" target="_blank" rel="noopener">
+            <svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.300" cy="6.700" r=".6" fill="currentColor"/></svg>
+            Instagram</a>
+          <a class="ab-btn sun" href="https://www.linkedin.com/company/tapeflicker/" target="_blank" rel="noopener">
+            <svg width="19" height="19" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.980 3.500a2.250 2.250 0 1 1 0 4.500 2.250 2.250 0 0 1 0-4.500ZM3 9.500h4V21H3zM9.500 9.500h3.800v1.600c.6-1 1.900-1.900 3.700-1.900 3.700 0 4.500 2.300 4.500 5.500V21h-4v-5.600c0-1.500-.2-2.800-1.900-2.800s-2.100 1.300-2.100 2.700V21h-4z"/></svg>
+            LinkedIn</a>
+          <a class="ab-btn clear" href="{% url 'core:contact' %}">Contact us</a>
+        </div>
+      </div>
+      <div class="ab-stage-flick"><img src="{% static 'images/about/flick-teach.webp' %}" width="555" height="700" loading="lazy" alt="Flick in blue glasses, raising a paw"></div>
+    </section>
+
+  </div>
 </div>
-
-<script>
-    document.addEventListener("DOMContentLoaded", function() {
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add("tf-in");
-                    observer.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.05, rootMargin: "0px 0px -10% 0px" });
-
-        document.querySelectorAll(".tf-curtain").forEach((el, index) => {
-            el.style.animationDelay = (index % 4) * 150 + "ms";
-            observer.observe(el);
-        });
-    });
-</script>
 {% endblock %}
-

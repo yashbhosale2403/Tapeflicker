@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.db.models import Sum, Count
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from courses.models import Course, Enrollment, Module, Lesson, LessonResource, LiveClass
@@ -361,6 +362,20 @@ def live_class_update(request, pk):
     return render(request, 'manager/live_class_form.html', {
         'form': form, 'title': 'Edit Live Class', 'has_courses': True,
     })
+
+@staff_member_required
+@require_POST
+def live_class_complete(request, pk):
+    """Marks a class as complete, which closes the Join button; undo=1 opens it again."""
+    live_class = get_object_or_404(LiveClass, pk=pk)
+    if request.POST.get('undo'):
+        live_class.completed_at = None
+        messages.success(request, f"'{live_class.title}' is no longer marked as complete.")
+    elif live_class.can_complete:
+        live_class.completed_at = timezone.now()
+        messages.success(request, f"'{live_class.title}' marked as complete.")
+    live_class.save(update_fields=['completed_at'])
+    return redirect('manager:live_class_list')
 
 @staff_member_required
 def live_class_delete(request, pk):

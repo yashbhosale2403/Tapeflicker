@@ -1,0 +1,38 @@
+{# Asks someone who finished the course for a review. Needs course and my_review; came_from='certificate' returns there. #}
+<div class="rv-ask">
+  {% if my_review %}
+  <div><strong>Thanks for your review!</strong><span class="rv-show" style="--p: {{ my_review.percent }}%" role="img" aria-label="You gave {{ my_review.rating }} out of 5 stars">★★★★★</span></div>
+  <button type="button" class="rv-btn plain" data-open-review>Edit review</button>
+  {% else %}
+  <div><strong>How was the course?</strong><small>Your review helps other students decide.</small></div>
+  <button type="button" class="rv-btn" data-open-review>★ Write a review</button>
+  {% endif %}
+</div>
+<dialog class="rv-dialog" id="review-dialog" aria-labelledby="review-title">
+  <form method="post" action="{% url 'courses:review' course.id %}">
+    {% csrf_token %}
+    <input type="hidden" name="came_from" value="{{ came_from }}">
+    <h2 id="review-title">{% if my_review %}Edit your review{% else %}You finished it! How was it?{% endif %}</h2>
+    <p>{{ course.title }}</p>
+    <fieldset class="rv-stars" aria-label="Stars">
+      {% for n in '12345' %}
+      <label>★<input type="radio" name="rating" value="{{ n }}" aria-label="{{ n }} star{{ n|pluralize }}" required{% if my_review.rating == n|add:0 %} checked{% endif %}></label>
+      {% endfor %}
+    </fieldset>
+    <textarea name="text" maxlength="1000" aria-label="Your review" placeholder="What did you like? What could be better? (optional)">{{ my_review.text }}</textarea>
+    <p style="margin-top: 10px; font-size: 12.5px;">Name shown on the course page: {{ reviewer_name }}</p>
+    <div class="rv-actions">
+      <button type="button" class="rv-btn plain" data-close-review>{% if my_review %}Cancel{% else %}Maybe later{% endif %}</button>
+      <button type="submit" class="rv-btn">{% if my_review %}Save{% else %}Send review{% endif %}</button>
+    </div>
+  </form>
+</dialog>
+<script>
+  (() => {
+    const box = document.getElementById('review-dialog');
+    document.querySelectorAll('[data-open-review]').forEach(b => b.addEventListener('click', () => box.showModal()));
+    box.querySelector('[data-close-review]').addEventListener('click', () => box.close());
+    // Two quick clicks must not send it twice
+    box.querySelector('form').addEventListener('submit', (e) => { e.target.querySelector('[type=submit]').disabled = true; });
+  })();
+</script>

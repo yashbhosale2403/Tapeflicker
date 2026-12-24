@@ -20,13 +20,14 @@
   .lc-btn:hover { background: #0058B0; }
   .lc-note { font-size: 12.5px; font-weight: 500; color: var(--text-muted, #6E6E73); }
   .lc-cancelled { color: #D70015; }
+  .lc-completed { color: #1F9D45; font-weight: 600; }
 </style>
 {% endif %}
 {% if live_classes %}
 <section class="lc-section" id="live-classes">
     <h2>Live Classes</h2>
     {% for live in live_classes %}
-    <div class="lc-card"{% if not live.is_cancelled and not live.can_join %} data-opens-in="{{ live.seconds_until_join|stringformat:'d' }}"{% endif %}>
+    <div class="lc-card"{% if not live.is_cancelled and not live.can_join and not live.is_over %} data-opens-in="{{ live.seconds_until_join|stringformat:'d' }}"{% endif %}>
         <div class="lc-info">
             <h3 class="lc-title">{{ live.title }}</h3>
             <p class="lc-meta">{% if show_course %}{{ live.course.title }} · {% endif %}{{ live.local_starts_at|date:"D, d M Y, g:i A" }} IST · {{ live.duration_minutes }} min</p>
@@ -34,6 +35,8 @@
         </div>
         {% if live.is_cancelled %}
         <span class="lc-note lc-cancelled">Cancelled</span>
+        {% elif live.completed_at %}
+        <span class="lc-note lc-completed">✓ Completed</span>
         {% elif live.can_join %}
         <a class="lc-btn" href="{% url 'courses:join_live_class' live.id %}" target="_blank" rel="noopener">Join Live Class</a>
         {% else %}

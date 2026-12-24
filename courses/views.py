@@ -6,19 +6,39 @@ from django.contrib.auth.views import redirect_to_login
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
-from django.db.models import Prefetch
-from .models import Certificate, Course, Category, Lesson, Enrollment, UserLessonProgress, LiveClass
+from django.db.models import Avg, Count, Prefetch, Q
+from .models import Certificate, Course, CourseReview, Category, Lesson, Module, Enrollment, UserLessonProgress, LiveClass
 import json
 
 def course_list(request):
     category_slug = request.GET.get('category')
+    open_courses = Course.objects.filter(is_locked=False)
+    courses = open_courses.select_related('category').prefetch_related(
+        Prefetch('modules', queryset=Module.objects.order_by('order', 'id')),
+        Prefetch('modules__lessons', queryset=Lesson.objects.filter(is_published=True)),
+    ).annotate(
+        rating=Avg('reviews__rating', filter=Q(reviews__is_visible=True)),
+    ).order_by('-created_at')
     if category_slug:
-        courses = Course.objects.filter(category__slug=category_slug, is_locked=False).order_by('-created_at')
-    else:
-        courses = Course.objects.filter(is_locked=False).order_by('-created_at')
-        
-    categories = Category.objects.all()
-    return render(request, 'courses/list.html', {'courses': courses, 'categories': categories, 'current_category': category_slug})
+        courses = courses.filter(category__slug=category_slug)
+
+    progress = {}
+    if request.user.is_authenticated:
+        progress = dict(Enrollment.objects.filter(user=request.user, is_active=True).values_list('course_id', 'progress'))
+    for course in courses:
+        lessons = [lesson for module in course.modules.all() for lesson in module.lessons.all()]
+        minutes = round(sum(lesson.get_duration_in_minutes() for lesson in lessons))
+        course.lesson_count = len(lessons)
+        course.length = f'{minutes} min' if minutes < 90 else f'{minutes / 60:.0f} hours'
+        course.my_progress = progress.get(course.id)  # None when not enrolled
+
+    return render(request, 'courses/list.html', {
+        'courses': courses,
+        # A filter that leads to an empty page helps nobody
+        'categories': Category.objects.filter(courses__in=open_courses).distinct().order_by('name'),
+        'current_category': category_slug,
+        'open_count': open_courses.count(),
+    })
 
 def _completed_lesson_ids(user):
     if not user.is_authenticated:
@@ -53,13 +73,24 @@ def course_detail(request, course_id):
     # Live classes and recordings are only for students with active access
     live_classes, class_recordings = [], []
     if is_enrolled and Enrollment.objects.filter(user=request.user, course=course, is_active=True).exists():
-        live_classes = LiveClass.current(course=course)
+        live_classes = LiveClass.for_students(course=course)
         class_recordings = course.live_classes.exclude(recording_url='').order_by('-starts_at')
         
     first_published_lesson = Lesson.objects.filter(module__course=course, is_published=True).order_by('module__order', 'order', 'id').first()
     first_preview_lesson = Lesson.objects.filter(module__course=course, is_published=True, is_preview=True).order_by('module__order', 'order', 'id').first()
 
+    reviews = course.reviews.filter(is_visible=True)
+    review_stats = reviews.aggregate(average=Avg('rating'), total=Count('id'))
+    can_review = CourseReview.allowed(request.user, course)
+
     return render(request, 'courses/detail.html', {
+        'reviews': reviews.select_related('user')[:50],
+        'review_total': review_stats['total'],
+        'review_average': review_stats['average'],
+        'review_percent': round((review_stats['average'] or 0) * 20),
+        'can_review': can_review,
+        'my_review': course.reviews.filter(user=request.user).first() if can_review else None,
+        'reviewer_name': CourseReview.public_name(request.user) if can_review else '',
         'course': course,
         'modules': modules,
         'is_enrolled': is_enrolled,
@@ -70,6 +101,27 @@ def course_detail(request, course_id):
         'first_published_lesson': first_published_lesson,
         'first_preview_lesson': first_preview_lesson,
     })
+
+@login_required(login_url='accounts:login')
+@require_POST
+def review_course(request, course_id):
+    """Saves the student's review of a course they finished; sending again changes it."""
+    course = get_object_or_404(Course, id=course_id)
+    page = reverse('courses:detail', args=[course.id])
+    if not CourseReview.allowed(request.user, course):
+        return redirect(page)
+    rating = request.POST.get('rating')
+    if rating not in ('1', '2', '3', '4', '5'):
+        return redirect(f'{page}?review=1')
+    CourseReview.objects.update_or_create(user=request.user, course=course, defaults={
+        'rating': int(rating),
+        'text': request.POST.get('text', '').strip()[:1000],
+    })
+    if request.POST.get('came_from') == 'certificate':
+        certificate = Certificate.objects.filter(user=request.user, course=course).first()
+        if certificate:
+            return redirect('dashboard:certificate', number=certificate.number)
+    return redirect(f'{page}?tab=reviews')
 
 def enroll_free_course(request, course_id):
     """Enroll, then show the course page again. Visitors sign in first and are enrolled on return."""

@@ -29,6 +29,10 @@
     <button type="button" class="plain" id="cert-print" disabled>Print or save PDF</button>
     <button type="button" id="cert-download" disabled>Download certificate</button>
   </div>
+  {% if certificate.user == request.user %}
+  {% include "courses/_review_style.html" %}
+  <div style="margin-bottom: 22px;">{% include "courses/_review_ask.html" with course=certificate.course came_from="certificate" %}</div>
+  {% endif %}
   <canvas id="certificate" data-certificate="{{ certificate.data_id }}" data-scale="2.5" role="img" aria-label="Certificate of completion number {{ certificate.number }}: {{ certificate.data.name }} finished {{ certificate.course.title }} on {{ certificate.data.date }}"></canvas>
   {{ certificate.data|json_script:certificate.data_id }}
   {% if certificate.user == request.user %}
@@ -49,5 +53,9 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     });
   });
+  {% if celebrate and not my_review and certificate.user == request.user %}
+  // Ask for a review once, when the celebration has faded and the certificate has been seen
+  setTimeout(() => document.getElementById('review-dialog').showModal(), 4500);
+  {% endif %}
 </script>
 {% endblock %}

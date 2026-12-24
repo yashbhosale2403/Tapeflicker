@@ -1,8 +1,15 @@
+import json
+
 from django.contrib.staticfiles import finders
+from django.core.cache import cache
+from django.template.loader import get_template
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from courses.models import Category, Course, Lesson, Module
+
+from .models import ContactMessage, Event
 
 
 class HomePageTests(TestCase):
@@ -62,3 +69,100 @@ class HomeCoursesTests(TestCase):
         course = self.make('Cloud', 'cloud-linux-devops')
         self.assertEqual(course.cover_url, '/static/images/courses/cloud-linux-devops.webp')
         self.assertIsNotNone(finders.find('images/courses/cloud-linux-devops.webp'))
+
+
+class AboutPageTests(TestCase):
+    def test_flick_real_courses_and_clean_social_links(self):
+        Course.objects.all().delete()
+        category = Category.objects.create(name='Networks', slug='networks')
+        fields = dict(category=category, instructor='Flick', price=0, difficulty='Beginner', description='x', is_free=True)
+        Course.objects.create(title='Open course', slug='open-course', **fields)
+        Course.objects.create(title='Hidden course', slug='hidden-course', is_locked=True, **fields)
+        response = self.client.get(reverse('core:about'))
+        self.assertContains(response, 'Open course')
+        self.assertNotContains(response, 'Hidden course')
+        self.assertContains(response, 'href="https://www.instagram.com/tapeflicker.official/"')
+        self.assertContains(response, 'href="https://www.linkedin.com/company/tapeflicker/"')
+        for name in ('flick-wave', 'flick-hello', 'flick-ride', 'flick-teach', 'video-poster'):
+            self.assertContains(response, f'images/about/{name}.webp')
+            self.assertIsNotNone(finders.find(f'images/about/{name}.webp'))
+
+
+class ContactPageTests(TestCase):
+    GOOD = {'name': 'Asha', 'email': 'asha@example.com', 'subject': 'Hello', 'message': 'A question'}
+
+    def setUp(self):
+        cache.clear()   # one address may send three messages a minute
+
+    def post(self, **changes):
+        return self.client.post(reverse('core:contact'), {**self.GOOD, **changes})
+
+    def test_page_shows_flick_and_every_way_to_reach_us(self):
+        response = self.client.get(reverse('core:contact'))
+        self.assertIsNotNone(finders.find('images/about/flick-peek.webp'))
+        for text in ('flick-peek.webp', 'mailto:tapeflicker8411@gmail.com', reverse('chat:hub'),
+                     'https://www.instagram.com/tapeflicker.official/', 'https://www.linkedin.com/company/tapeflicker/'):
+            self.assertContains(response, text)
+
+    def test_message_is_saved(self):
+        self.assertEqual(self.post().json(), {'success': True})
+        self.assertEqual(ContactMessage.objects.get().email, 'asha@example.com')
+
+    def test_bad_messages_are_refused_with_a_reason(self):
+        for changes, reason in (({'message': ' '}, 'fill in'), ({'email': 'nope'}, 'email'), ({'subject': 'x' * 201}, 'too long')):
+            response = self.post(**changes)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(reason, response.json()['message'])
+        self.assertFalse(ContactMessage.objects.exists())
+
+    def test_only_sending_is_limited_not_looking(self):
+        for _ in range(5):
+            self.assertEqual(self.client.get(reverse('core:contact')).status_code, 200)
+        self.assertEqual([self.post().status_code for _ in range(4)], [200, 200, 200, 429])
+
+    def test_link_can_fill_in_the_subject(self):
+        response = self.client.get(reverse('core:contact'), {'about': 'Interested in "CTF"<script>'})
+        self.assertContains(response, 'value="Interested in &quot;CTF&quot;&lt;script&gt;"')
+
+
+class HomeEventsTests(TestCase):
+    def test_only_upcoming_active_events_are_shown(self):
+        now, day = timezone.now(), timezone.timedelta(days=1)
+        soon = Event.objects.create(title='Soon', description='<b>Hi</b>', event_type='Workshop', date=now + day)
+        Event.objects.create(title='Past', description='x', date=now - day)
+        Event.objects.create(title='Off', description='x', date=now + day, is_active=False)
+        cards = json.loads(self.client.get(reverse('core:home')).context['event_cards_json'])
+        self.assertEqual([c['title'] for c in cards], ['Soon'])
+        self.assertEqual((cards[0]['desc'], cards[0]['url']), ('Hi', reverse('core:event_detail', args=[soon.id])))
+
+    def test_template_has_no_conditions_it_cannot_read(self):
+        """`{{ a ? b : c }}` silently prints nothing on this page, which once kept the pillars shut."""
+        source = get_template('core/home.html').template.source
+        self.assertNotRegex(source, r'\{\{[^}]* \? ')
+
+
+class EventsPageTests(TestCase):
+    def event(self, title, hours, **extra):
+        date = timezone.now() + timezone.timedelta(hours=hours)
+        return Event.objects.create(title=title, description='x', date=date, **extra)
+
+    def test_only_started_events_are_live_and_ended_ones_are_gone(self):
+        self.event('Next week', 100)
+        self.event('Ended', -5)
+        page = self.client.get(reverse('core:event_list'))
+        self.assertEqual([e.title for e in page.context['events']], ['Next week'])
+        self.assertNotContains(page, 'LIVE\n')
+        self.event('Running', -1)
+        self.assertContains(self.client.get(reverse('core:event_list')), 'LIVE\n', count=1)
+
+    def test_empty_page_offers_to_suggest_an_event(self):
+        self.assertContains(self.client.get(reverse('core:event_list')), 'Suggest an event')
+
+    def test_joining_goes_to_the_contact_form_unless_there_is_a_link(self):
+        ask = self.client.get(reverse('core:event_detail', args=[self.event('A & B', 5).id]))
+        self.assertContains(ask, '?about=I%20want%20to%20join%3A%20A%20%26%20B"')
+        self.assertNotContains(ask, 'wa.me')
+        link = self.event('C', 5, registration_link='https://example.com/r')
+        self.assertContains(self.client.get(reverse('core:event_detail', args=[link.id])), 'https://example.com/r')
+        ended = self.client.get(reverse('core:event_detail', args=[self.event('D', -5).id]))
+        self.assertNotContains(ended, 'Ask to join')

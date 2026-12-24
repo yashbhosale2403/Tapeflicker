@@ -420,6 +420,7 @@
                     if (initialWatched > 0) {
                         event.target.seekTo(initialWatched, true);
                     }
+                    if (location.hash === '#play') event.target.playVideo();
                 },
                 onStateChange: onPlayerStateChange,
                 onError: onPlayerError
@@ -480,6 +481,8 @@
             if (nextLessonHref) setTimeout(() => window.location.href = nextLessonHref, 900);
         });
         hostedEl.addEventListener('error', showVideoFallback);
+        // Opened from a lesson card: start at once. If the browser refuses, the play button is there.
+        if (location.hash === '#play') hostedEl.play().catch(() => {});
         retryBtn?.addEventListener('click', () => {
             fallbackEl?.classList.add('hidden');
             hostedEl.load();

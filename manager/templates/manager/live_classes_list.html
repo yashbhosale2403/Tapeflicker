@@ -30,6 +30,7 @@
                 <td class="py-4 px-4 text-sm text-maintext whitespace-nowrap">{{ live.local_starts_at|date:"D, d M Y, g:i A" }}<div class="text-xs text-mainmuted">{{ live.duration_minutes }} min</div></td>
                 <td class="py-4 px-4 text-sm whitespace-nowrap">
                     {% if live.is_cancelled %}<span class="text-red-500">Cancelled</span>
+                    {% elif live.completed_at %}<span class="font-semibold text-green-600">✓ Completed</span><div class="text-xs text-mainmuted">{% if live.recording_url %}Recording added{% else %}No recording yet{% endif %}</div>
                     {% elif live.can_join %}<span class="font-semibold text-green-600">Open to join</span>
                     {% elif not live.is_over %}<span class="text-maintext">Scheduled</span>
                     {% elif live.recording_url %}<span class="text-maintext">Recording added</span>
@@ -38,6 +39,16 @@
                 <td class="py-4 px-4 text-sm text-right whitespace-nowrap">
                     {% if not live.is_over and not live.is_cancelled %}
                     <a href="{{ live.meeting_url }}" target="_blank" rel="noopener" class="text-mainblue hover:underline">Start meeting</a>
+                    {% endif %}
+                    {% if live.can_complete or live.completed_at %}
+                    <form method="POST" action="{% url 'manager:live_class_complete' live.id %}" class="inline">
+                        {% csrf_token %}
+                        {% if live.completed_at %}
+                        <button type="submit" name="undo" value="1" class="text-mainmuted hover:underline ml-4">Undo complete</button>
+                        {% else %}
+                        <button type="submit" class="font-semibold text-green-600 hover:underline ml-4">Mark complete</button>
+                        {% endif %}
+                    </form>
                     {% endif %}
                     <a href="{% url 'manager:live_class_update' live.id %}" class="text-maintext hover:underline ml-4">{% if live.is_over and not live.recording_url and not live.is_cancelled %}Add recording{% else %}Edit{% endif %}</a>
                     <a href="{% url 'manager:live_class_delete' live.id %}" class="text-red-500 hover:underline ml-4">Delete</a>

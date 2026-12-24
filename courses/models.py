@@ -386,6 +386,47 @@ class Certificate(models.Model):
         }
 
 
+class CourseReview(models.Model):
+    """One per student and course, written after finishing it. Staff can hide one in the admin."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='course_reviews')
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='reviews')
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    text = models.TextField(max_length=1000, blank=True)
+    is_visible = models.BooleanField(default=True, help_text="Untick to hide this review from the course page.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('user', 'course')
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f"{self.rating}/5 from {self.user.username}, {self.course.title}"
+
+    @staticmethod
+    def allowed(user, course):
+        """Only people who finished the course, also if lessons were added later."""
+        return user.is_authenticated and (
+            Certificate.objects.filter(user=user, course=course).exists()
+            or Enrollment.objects.filter(user=user, course=course, progress=100).exists()
+        )
+
+    @staticmethod
+    def public_name(user):
+        """First name and last initial. A username can be an email address, so only its first part is shown."""
+        if user.first_name:
+            return f'{user.first_name} {user.last_name[:1]}.' if user.last_name else user.first_name
+        return user.username.split('@')[0]
+
+    @property
+    def author(self):
+        return self.public_name(self.user)
+
+    @property
+    def percent(self):
+        return self.rating * 20
+
+
 class LiveClass(models.Model):
     """A scheduled Google Meet or Zoom class for the students of one course."""
     JOIN_OPENS_BEFORE = timedelta(minutes=10)
@@ -402,6 +443,7 @@ class LiveClass(models.Model):
     meeting_url = models.URLField(max_length=500, validators=[URLValidator(schemes=['https'])])
     recording_url = models.URLField(max_length=500, blank=True, validators=[URLValidator(schemes=['https'])])
     is_cancelled = models.BooleanField(default=False)
+    completed_at = models.DateTimeField(null=True, blank=True, help_text="Set when staff mark the class as complete.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -420,6 +462,14 @@ class LiveClass(models.Model):
         ).select_related('course')
         return [c for c in classes if not c.is_over]
 
+    @classmethod
+    def for_students(cls, **filters):
+        """Current classes, then those completed in the last day, so students see that a class is done."""
+        done = cls.objects.filter(
+            completed_at__gt=timezone.now() - timedelta(days=1), is_cancelled=False, **filters
+        ).select_related('course').order_by('-completed_at')
+        return cls.current(**filters) + list(done)
+
     @property
     def local_starts_at(self):
         # Naive on purpose: templates convert aware times back to TIME_ZONE.
@@ -435,11 +485,16 @@ class LiveClass(models.Model):
 
     @property
     def is_over(self):
-        return timezone.now() >= self.join_closes_at
+        return self.completed_at is not None or timezone.now() >= self.join_closes_at
+
+    @property
+    def can_complete(self):
+        """Not before the meeting opens, so a class still to come can't be completed by accident."""
+        return not self.is_cancelled and self.completed_at is None and self.join_opens_at <= timezone.now()
 
     @property
     def can_join(self):
-        return not self.is_cancelled and self.join_opens_at <= timezone.now() < self.join_closes_at
+        return not self.is_cancelled and not self.is_over and self.join_opens_at <= timezone.now()
 
     @property
     def seconds_until_join(self):

@@ -7,7 +7,7 @@ from django.test import TestCase, Client
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.urls import reverse
-from .models import Course, Category, Module, Lesson, Enrollment, LiveClass
+from .models import Course, Category, Module, Lesson, Enrollment, LiveClass, CourseReview
 
 User = get_user_model()
 
@@ -139,6 +139,43 @@ class LiveClassTests(TestCase):
         response = self.client.get(reverse('dashboard:home'))
         self.assertContains(response, 'Intro Session')
         self.assertNotContains(response, reverse('courses:join_live_class', args=[live.id]))
+
+    def test_marking_complete_closes_the_class_and_can_be_undone(self):
+        live = self.make()
+        url = reverse('manager:live_class_complete', args=[live.id])
+        listing = reverse('manager:live_class_list')
+        join_url = reverse('courses:join_live_class', args=[live.id])
+        self.client.force_login(self.student)
+        self.client.post(url)
+        live.refresh_from_db()
+        self.assertIsNone(live.completed_at)
+
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertContains(self.client.get(listing), 'Mark complete')
+        self.assertRedirects(self.client.post(url), listing)
+        page = self.client.get(listing)
+        self.assertContains(page, '✓ Completed')
+        self.assertNotContains(page, 'Start meeting')
+        self.assertEqual([list(classes) for _, classes in page.context['groups']], [[], [live]])
+
+        self.assertEqual(self.join(live, self.student).url, reverse('dashboard:home'))
+        for page_url in (reverse('dashboard:home'), reverse('courses:detail', args=[self.course.id])):
+            page = self.client.get(page_url)
+            self.assertContains(page, '✓ Completed')
+            self.assertNotContains(page, join_url)
+
+        self.client.force_login(self.staff)
+        self.client.post(url, {'undo': '1'})
+        self.assertEqual(self.join(live, self.student).url, self.MEETING)
+
+    def test_a_class_still_to_come_or_cancelled_cannot_be_completed(self):
+        self.client.force_login(self.staff)
+        for live in (self.make(60), self.make(is_cancelled=True)):
+            self.client.post(reverse('manager:live_class_complete', args=[live.id]))
+            live.refresh_from_db()
+            self.assertIsNone(live.completed_at)
+        self.assertNotContains(self.client.get(reverse('manager:live_class_list')), 'Mark complete')
 
     def test_manager_times_are_ist(self):
         self.client.force_login(self.staff)
@@ -292,3 +329,40 @@ class EnrollFlowTests(TestCase):
             for page in ('accounts:login', 'accounts:signup'):
                 response = self.client.get(reverse(page), {'next': bad})
                 self.assertEqual(response.context['next_url'], reverse('dashboard:home'))
+
+
+class CourseListTests(TestCase):
+    def setUp(self):
+        Course.objects.all().delete()
+        Category.objects.all().delete()
+        self.tools = Category.objects.create(name='Tools', slug='tools')
+        Category.objects.create(name='Empty track', slug='empty')
+        self.course = Course.objects.create(
+            title='Git', slug='git', category=self.tools, instructor='A', price=499, difficulty='Beginner')
+        module = Module.objects.create(course=self.course, title='Start', order=1)
+        Lesson.objects.create(module=module, title='One', video_url='https://www.youtube.com/watch?v=dQw4w9WgXcQ', duration='30:00', order=1, is_published=True)
+        Lesson.objects.create(module=module, title='Draft', video_url='https://www.youtube.com/watch?v=dQw4w9WgXcQ', duration='30:00', order=2, is_published=False)
+        self.user = User.objects.create_user(username='u', password='p')
+
+    def page(self, **params):
+        return self.client.get(reverse('courses:list'), params)
+
+    def test_shows_published_lessons_rupees_and_no_empty_tracks(self):
+        page = self.page()
+        for text in ('1 lesson<', '30 min', '₹499', 'View course', '1 course open now', 'cl-solo"'):
+            self.assertContains(page, text)
+        for text in ('Empty track', '$499', '★'):
+            self.assertNotContains(page, text)
+        self.assertContains(self.client.get(reverse('courses:detail', args=[self.course.id])), '₹499')
+
+    def test_student_sees_progress_and_visible_rating(self):
+        Enrollment.objects.create(user=self.user, course=self.course, progress=40)
+        CourseReview.objects.create(user=self.user, course=self.course, rating=4)
+        hidden = User.objects.create_user(username='h', password='p')
+        CourseReview.objects.create(user=hidden, course=self.course, rating=1, is_visible=False)
+        self.client.force_login(self.user)
+        for text in ('40% done', 'Continue', '★ 4.0'):
+            self.assertContains(self.page(), text)
+
+    def test_unknown_track_offers_to_suggest_a_course(self):
+        self.assertContains(self.page(category='empty'), 'Suggest a course')
