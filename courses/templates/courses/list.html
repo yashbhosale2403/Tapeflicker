@@ -68,7 +68,7 @@
             <div class="tf-curtain course-card-apple" onclick="window.location.href='{% url 'courses:detail' course.id %}';" style="cursor: pointer;" data-title="{{ course.title|lower }}" data-category="{{ course.category.name|lower }}" data-difficulty="{{ course.difficulty|lower }}">
                 
                 <!-- Thumbnail Art & Badges -->
-                <div style="position: relative; aspect-ratio: 16/10; width: 100%; overflow: hidden; background: #1a2332;">
+                <div style="position: relative; aspect-ratio: 16/9; width: 100%; overflow: hidden; background: #1a2332;">
                     {% with cover=course.cover_url %}{% if cover %}
                     <img src="{{ cover }}" alt="{{ course.title }}" style="width: 100%; height: 100%; object-fit: cover;" />
                     {% else %}
@@ -79,23 +79,16 @@
                     </div>
                     {% endif %}{% endwith %}
                     
-                    <!-- Top Category Badge -->
-                    {% if course.category %}
-                    <span style="position: absolute; left: 12px; top: 12px; font-family: ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); color: #fff;">
-                        {{ course.category.name }}
-                    </span>
-                    {% endif %}
-
-                    <!-- Top Difficulty Badge -->
-                    <span style="position: absolute; right: 12px; top: 12px; font-family: ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); backdrop-filter: blur(8px); color: #fff;">
-                        {{ course.difficulty }}
-                    </span>
                 </div>
 
                 <!-- Card Body -->
                 <div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1;">
                     <!-- Meta Subtitle -->
                     <div style="font-size: 11px; color: #86868B; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        {% if course.category %}<span>{{ course.category.name }}</span>
+                        <span>·</span>{% endif %}
+                        <span>{{ course.difficulty }}</span>
+                        <span>·</span>
                         <span>{{ course.instructor }}</span>
                         <span>·</span>
                         <span>{{ course.total_duration_hours }}h</span>

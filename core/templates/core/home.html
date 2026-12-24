@@ -106,7 +106,28 @@ window.stopProp = function(e) {
   .tf-btn-filter { font: inherit; font-size: 12.5px; padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: all .15s; border: 1px solid rgba(0,0,0,.12); background: #fff; color: #424245; }
   .tf-btn-filter.is-active { border-color: transparent; background: #1D1D1F; color: #fff; }
   .tf-btn-filter:hover { border-color: rgba(0,0,0,.24); }
-  .tf-course-thumb { position: relative; aspect-ratio: 16/10; display: flex; align-items: center; justify-content: center; background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 2px, transparent 2px 12px); }
+  .tf-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+  .tf-course-card { border-radius: 18px; background: #fff; border: 1px solid rgba(0,0,0,.07); overflow: hidden; display: flex; flex-direction: column; color: #1D1D1F; text-decoration: none; transition: box-shadow .25s, transform .25s; }
+  .tf-course-thumb { aspect-ratio: 16/9; background: #2B2A7A center / cover no-repeat; }
+  .tf-course-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+  .tf-course-meta { font-size: 10.5px; color: #86868B; letter-spacing: .05em; text-transform: uppercase; font-weight: 600; }
+  .tf-course-title { font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+  .tf-course-blurb { font-size: 13px; color: #6E6E73; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tf-course-mods { display: none; }
+  .tf-course-mod { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #424245; }
+  .tf-course-num { font-family: ui-monospace, monospace; font-size: 11px; padding: 3px 7px; border-radius: 6px; background: #F0F0F3; color: #6E6E73; }
+  .tf-course-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 10px; }
+  .tf-course-pill { font-size: 12px; color: #6E6E73; padding: 5px 10px; border-radius: 999px; background: #F2F2F5; white-space: nowrap; }
+  .tf-course-go { font-size: 13px; font-weight: 500; color: #fff; background: #0071E3; padding: 9px 17px; border-radius: 999px; white-space: nowrap; }
+  .tf-course-card:hover .tf-course-go { background: #0058B0; }
+  .tf-courses.is-single { grid-template-columns: 1fr; }
+  @media (min-width: 1200px) {
+    .tf-courses.is-single .tf-course-card { flex-direction: row; align-items: stretch; }
+    .tf-courses.is-single .tf-course-thumb { flex: 0 0 58%; min-width: 0; }
+    .tf-courses.is-single .tf-course-body { padding: clamp(18px, 2.2vw, 30px); gap: 10px; }
+    .tf-courses.is-single .tf-course-title { font-size: clamp(22px, 2.3vw, 30px); letter-spacing: -.03em; }
+    .tf-courses.is-single .tf-course-mods { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  }
   .tf-course-card:hover { box-shadow: 0 14px 30px rgba(0,0,0,.1) !important; transform: translateY(-2px) !important; }
   .tf-scrub-path { transition: stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1); }
   .tf-pillar-card { cursor: pointer; padding: 16px 18px; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); transition: border-color .15s; }
@@ -120,7 +141,17 @@ window.stopProp = function(e) {
   .tf-event-tag { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; color: #fff; }
   .tf-event-btn { font: inherit; font-size: 12.5px; font-weight: 500; padding: 8px 15px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(0,0,0,.14); background: #fff; color: #1D1D1F; }
   .tf-event-btn.is-active { border-color: transparent; background: #1D1D1F; color: #fff; }
-  .tf-gear-card { position: relative; flex: 0 0 auto; width: 26%; min-width: 0; margin: 0 -4.5%; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); overflow: hidden; cursor: pointer; transform-style: preserve-3d; will-change: transform; transition: transform .7s cubic-bezier(.22,1,.36,1), opacity .7s ease, box-shadow .7s ease; }
+  html[data-theme="dark"] .tf-course-card, html[data-theme="dark"] .tf-gear-card { background: #16161C; border-color: rgba(255,255,255,.1); color: #fff; }
+  html[data-theme="dark"] .tf-course-blurb, html[data-theme="dark"] .tf-course-mod { color: #A1A1A6; }
+  html[data-theme="dark"] .tf-course-pill, html[data-theme="dark"] .tf-course-num { background: rgba(255,255,255,.1); color: #D2D2D7; }
+  .tf-gear-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.2vw, 16px); padding: 12px 0 26px; }
+  .tf-gear-card { position: relative; min-width: 0; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.05); transition: transform .7s cubic-bezier(.22,1,.36,1), box-shadow .7s ease; }
+  @media (hover: hover) { .tf-gear-card:hover { transform: translateY(-8px); box-shadow: 0 20px 36px rgba(0,0,0,.14); } }
+  @media (max-width: 900px) {
+    .tf-gear-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 calc(-1 * clamp(18px, 4vw, 44px)); padding: 12px clamp(18px, 4vw, 44px) 26px; scroll-padding: 0 clamp(18px, 4vw, 44px); }
+    .tf-gear-row::-webkit-scrollbar { display: none; }
+    .tf-gear-card { flex: 0 0 min(62%, 240px); scroll-snap-align: start; }
+  }
   .tf-gear-thumb { position: relative; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; background-color: #F2F2F5; background-position: center; background-size: cover; background-repeat: no-repeat; }
   .tf-gear-btn { font: inherit; font-size: 12px; font-weight: 500; padding: 7px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; border: 1px solid rgba(0,0,0,.14); background: #fff; color: #1D1D1F; }
   .tf-gear-btn.is-active { border-color: transparent; background: #1D1D1F; color: #fff; }
@@ -130,14 +161,6 @@ window.stopProp = function(e) {
   .tf-done-btn:hover { background: #0058B0 !important; }
   .tf-demo-modal { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.65); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); align-items: center; justify-content: center; padding: clamp(16px, 4vw, 32px); }
   .tf-demo-modal.is-open { display: flex; }
-  .tf-tint-2A2F44 { background-color: #2A2F44; }
-  .tf-tint-26372F { background-color: #26372F; }
-  .tf-tint-3A3524 { background-color: #3A3524; }
-  .tf-tint-3A2C36 { background-color: #3A2C36; }
-  .tf-tint-243544 { background-color: #243544; }
-  .tf-tint-33303F { background-color: #33303F; }
-  .tf-tint-2C3A3F { background-color: #2C3A3F; }
-  .tf-tint-3B2F3B { background-color: #3B2F3B; }
   .tf-tag-FF3B30 { background-color: #FF3B30; }
   .tf-tag-0071E3 { background-color: #0071E3; }
   .tf-tag-34C759 { background-color: #34C759; }
@@ -146,15 +169,6 @@ window.stopProp = function(e) {
   .tf-gear-img-2 { background-image: url('/static/images/tapeflicker_stickers.png'); }
   .tf-gear-img-3 { background-image: url('/static/images/tapeflicker_hoodie.png'); }
   .tf-gear-img-4 { background-image: url('/static/images/tapeflicker_notebook.png'); }
-  .tf-gear-pos-m4 { z-index: 6; opacity: 0.3; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(-8.8%) translateZ(-240px) rotateY(72deg) scale(0.7); }
-  .tf-gear-pos-m3 { z-index: 7; opacity: 0.34; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(-6.6%) translateZ(-180px) rotateY(54deg) scale(0.7); }
-  .tf-gear-pos-m2 { z-index: 8; opacity: 0.56; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(-4.4%) translateZ(-120px) rotateY(36deg) scale(0.8); }
-  .tf-gear-pos-m1 { z-index: 9; opacity: 0.78; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(-2.2%) translateZ(-60px) rotateY(18deg) scale(0.9); }
-  .tf-gear-pos-0 { z-index: 10; opacity: 1; box-shadow: 0 25px 45px rgba(0,0,0,.18); transform: translateX(0%) translateZ(0px) rotateY(0deg) scale(1); }
-  .tf-gear-pos-p1 { z-index: 9; opacity: 0.78; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(2.2%) translateZ(-60px) rotateY(-18deg) scale(0.9); }
-  .tf-gear-pos-p2 { z-index: 8; opacity: 0.56; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(4.4%) translateZ(-120px) rotateY(-36deg) scale(0.8); }
-  .tf-gear-pos-p3 { z-index: 7; opacity: 0.34; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(6.6%) translateZ(-180px) rotateY(-54deg) scale(0.7); }
-  .tf-gear-pos-p4 { z-index: 6; opacity: 0.3; box-shadow: 0 6px 14px rgba(0,0,0,.06); transform: translateX(8.8%) translateZ(-240px) rotateY(-72deg) scale(0.7); }
 </style>
 </helmet>
 
@@ -219,28 +233,31 @@ window.stopProp = function(e) {
         </sc-for>
       </div>
     </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 12px;">
-      <sc-for list="{{ courses }}" as="c" hint-placeholder-count="4">
-        <div onClick="{{ c.go }}" class="tf-curtain tf-course-card" style="border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); overflow: hidden; display: flex; flex-direction: column; transition: box-shadow .18s, transform .18s; cursor: pointer;">
-          <div class="tf-course-thumb {{ c.tintClass }}">
-            <span style="font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.5);">course art</span>
-            <span style="position: absolute; right: 10px; top: 10px; font-family: ui-monospace, monospace; font-size: 10.5px; padding: 3px 7px; border-radius: 6px; background: rgba(0,0,0,.5); color: #fff;">{{ c.hours }}</span>
-          </div>
-          <div style="padding: 13px 14px 15px; display: flex; flex-direction: column; gap: 7px; flex: 1;">
-            <div style="font-size: 10.5px; color: #86868B; letter-spacing: .05em; text-transform: uppercase; font-weight: 600;">{{ c.track }} · {{ c.level }}</div>
-            <div style="font-size: 15.5px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25;">{{ c.title }}</div>
-            <div style="font-size: 12.5px; color: #6E6E73; line-height: 1.45;">{{ c.blurb }}</div>
-            <div style="display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px;">
-              <span style="font-size: 12px; color: #6E6E73; padding: 4px 9px; border-radius: 999px; background: #F2F2F5;">{{ c.format }}</span>
+    <div class="tf-courses {{ coursesClass }}">
+      <sc-for list="{{ courses }}" as="c" hint-placeholder-count="1">
+        <a href="{{ c.url }}" class="tf-curtain tf-course-card">
+          <div class="tf-course-thumb" style="{{ c.coverStyle }}" role="img" aria-label="{{ c.title }}"></div>
+          <div class="tf-course-body">
+            <div class="tf-course-meta">{{ c.meta }}</div>
+            <div class="tf-course-title">{{ c.title }}</div>
+            <div class="tf-course-blurb">{{ c.blurb }}</div>
+            <div class="tf-course-mods">
+              <sc-for list="{{ c.modules }}" as="m" hint-placeholder-count="3">
+                <div class="tf-course-mod"><span class="tf-course-num">{{ m.num }}</span><span>{{ m.title }}</span></div>
+              </sc-for>
+            </div>
+            <div class="tf-course-foot">
+              <span class="tf-course-pill">{{ c.length }}</span>
+              <span class="tf-course-pill">{{ c.price }}</span>
               <span style="flex: 1;"></span>
-              <span style="font-size: 12.5px; font-weight: 500; color: #0071E3;">View path →</span>
+              <span class="tf-course-go">{{ c.cta }}</span>
             </div>
           </div>
-        </div>
+        </a>
       </sc-for>
     </div>
     <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
-      <div style="padding: 34px; text-align: left; color: #86868B; font-size: 14px;">No courses in this track yet — new paths drop every month.</div>
+      <div style="padding: 34px; text-align: left; color: #86868B; font-size: 14px;">New courses are on the way.</div>
     </sc-if>
   </section>
 
@@ -300,18 +317,17 @@ window.stopProp = function(e) {
       <div style="flex: 1;"></div>
       <span style="font-size: 12.5px; color: #86868B;">Limited edition · restocking soon</span>
     </div>
-    <div style="display: flex; align-items: center; justify-content: center; min-height: clamp(300px, 34vw, 420px); perspective: 1400px; width: 100%; padding: 0 2%;">
+    <div class="tf-gear-row">
       <sc-for list="{{ gear }}" as="g" hint-placeholder-count="3">
-        <div onClick="{{ g.focus }}" onMouseEnter="{{ g.focus }}" onMouseLeave="{{ g.rest }}" class="tf-gear-card {{ g.posClass }}">
+        <div class="tf-gear-card">
           <div class="tf-gear-thumb {{ g.imgClass }}">
             <span style="position: absolute; left: 10px; top: 10px; font-size: 10.5px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(8px);">Out of stock</span>
           </div>
-          <div style="padding: 13px 15px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <div style="padding: 13px 15px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 11px;">
             <div style="min-width: 0;">
               <div style="font-size: 14.5px; font-weight: 600; letter-spacing: -.02em;">{{ g.name }}</div>
               <div style="font-size: 12.5px; color: #86868B; margin-top: 2px; white-space: nowrap;">{{ g.price }}</div>
             </div>
-            <span style="flex: 1;"></span>
             <button onClick="{{ g.notify }}" class="tf-gear-btn {{ g.notified ? 'is-active' : '' }}">{{ g.btnLabel }}</button>
           </div>
         </div>
@@ -384,17 +400,10 @@ window.stopProp = function(e) {
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;accent&quot;:{&quot;editor&quot;:&quot;color&quot;,&quot;default&quot;:&quot;#0071E3&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;options&quot;:[&quot;#0071E3&quot;,&quot;#C8F250&quot;,&quot;#1D1D1F&quot;,&quot;#FF3B30&quot;]}}">
-const COURSES = [
-  { track: "Cybersecurity", level: "Advanced", title: "Ethical Hacking & Pentesting", blurb: "Recon to report writing inside isolated cyber labs.", hours: "24h", format: "Cohort + labs", tint: "#2A2F44" },
-  { track: "Cybersecurity", level: "Intermediate", title: "DevSecOps Pipelines", blurb: "Shift-left scanning, secrets hygiene, hardened CI/CD.", hours: "16h", format: "Self-paced", tint: "#26372F" },
-  { track: "AI & Data", level: "Beginner", title: "Python for AI Automation", blurb: "Scripts, agents and pipelines that do real work.", hours: "18h", format: "Self-paced", tint: "#3A3524" },
-  { track: "AI & Data", level: "Advanced", title: "Deep Learning in Production", blurb: "Train, evaluate and ship models that survive traffic.", hours: "22h", format: "Cohort + labs", tint: "#3A2C36" },
-  { track: "Development", level: "Intermediate", title: "Full-Stack Web Engineering", blurb: "Frontend, APIs and data modelling as one system.", hours: "30h", format: "Project track", tint: "#243544" },
-  { track: "Development", level: "Beginner", title: "API Design & Backend Craft", blurb: "Contracts, auth, versioning and painless scaling.", hours: "14h", format: "Self-paced", tint: "#33303F" },
-  { track: "Cloud & DevOps", level: "Beginner", title: "Cloud, Linux & DevOps", blurb: "From your first Linux command to a live app, taught by Flick. Free.", hours: "32 min", format: "16 short videos", tint: "#2C3A3F", url: "{% endverbatim %}{{ devops_course_url }}{% verbatim %}" },
-  { track: "Design", level: "Beginner", title: "UI/UX for Engineers", blurb: "Interfaces that ship: hierarchy, states, handoff.", hours: "12h", format: "Self-paced", tint: "#3B2F3B" },
-];
-const FILTERS = ["All", "Cybersecurity", "AI & Data", "Development", "Cloud & DevOps", "Design"];
+// The courses that are really on the site, sent by core/views.py
+const COURSES = {% endverbatim %}{{ course_cards_json|safe }}{% verbatim %};
+const TRACKS = [...new Set(COURSES.map(c => c.track))];
+const FILTERS = TRACKS.length > 1 ? ["All", ...TRACKS] : [];
 const TICKER = ["AI Automation", "Python Dev", "Machine Learning", "Deep Learning", "Web Development", "Frontend Dev", "Backend Dev", "API Design", "Ethical Hacking", "Cybersecurity", "Pentesting", "DevSecOps", "Cloud Computing", "DevOps", "Linux Admin", "Database Admin", "Game Dev", "Mobile Apps", "UI/UX Design", "Data Science"];
 const PILLARS = [
   { title: "Real-world projects", body: "Stop watching, start building. Every course ships hands-on labs and projects that mimic actual enterprise environments." },
@@ -425,7 +434,7 @@ const QUOTES = [
 ];
 
 class Component extends DCLogic {
-  state = { filter: "All", pillar: 0, lab: "Particles", quote: 0, demo: false, notified: [], rsvp: [], scrub: 0, drawn: false, gearFocus: 2 };
+  state = { filter: "All", pillar: 0, lab: "Particles", quote: 0, demo: false, notified: [], rsvp: [], scrub: 0, drawn: false };
   scrubRef = React.createRef();
   cursorRef = React.createRef();
   canvasRef = React.createRef();
@@ -658,7 +667,7 @@ class Component extends DCLogic {
 
   renderVals() {
     const acc = this.props.accent ?? "#0071E3";
-    const { filter, pillar, lab, quote, demo, notified, rsvp, gearFocus } = this.state;
+    const { filter, pillar, lab, quote, demo, notified, rsvp } = this.state;
     const list = COURSES.filter(c => filter === "All" || c.track === filter);
     const q = QUOTES[quote];
 
@@ -693,9 +702,9 @@ class Component extends DCLogic {
       })),
       courses: list.map(c => ({
         ...c,
-        tintClass: "tf-tint-" + (c.tint || "").replace("#", ""),
-        go: () => { window.location.href = c.url || '/courses/'; },
+        coverStyle: c.cover ? `background-image:url("${encodeURI(decodeURI(c.cover))}")` : "",
       })),
+      coursesClass: COURSES.length === 1 ? "is-single" : "",
       noResults: list.length === 0,
       pillars: PILLARS.map((p, i) => ({
         num: String(i + 1).padStart(2, "0"),
@@ -717,16 +726,10 @@ class Component extends DCLogic {
       }),
       gear: GEAR.map((g, i) => {
         const on = notified.includes(i);
-        const off = i - gearFocus;
-        const offKey = off < 0 ? "m" + Math.abs(off) : off === 0 ? "0" : "p" + off;
         return {
           ...g,
           notified: on,
-          posClass: "tf-gear-pos-" + offKey,
           imgClass: "tf-gear-img-" + i,
-          focus: () => { clearTimeout(this._gearRest); this.setState({ gearFocus: i }); },
-          // Mouse left the card: glide back to the middle card, unless it goes straight onto another one
-          rest: () => { clearTimeout(this._gearRest); this._gearRest = setTimeout(() => this.setState({ gearFocus: 2 }), 140); },
           btnLabel: on ? "✓ We'll ping you" : "Notify me",
           notify: () => this.setState(s => ({ notified: s.notified.includes(i) ? s.notified : s.notified.concat(i) })),
         };

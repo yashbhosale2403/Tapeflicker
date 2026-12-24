@@ -249,10 +249,10 @@ class CloudLinuxDevOpsCourseTests(TestCase):
     def test_course_can_be_found(self):
         detail = reverse('courses:detail', args=[self.course.id])
         cover = self.course.cover_url
-        self.assertTrue(cover.endswith('/01.jpg'))
+        self.assertTrue(cover.endswith('/cloud-linux-devops.webp'))
         self.assertContains(self.client.get(reverse('courses:list')), cover)
         self.assertContains(self.client.get(detail), self.lessons[-1].title)
-        self.assertContains(self.client.get(reverse('core:home')), f'url: "{detail}"')
+        self.assertContains(self.client.get(reverse('core:home')), f'"url": "{detail}"')
 
 
 class EnrollFlowTests(TestCase):

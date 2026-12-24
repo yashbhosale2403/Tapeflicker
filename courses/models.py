@@ -108,9 +108,12 @@ class Course(models.Model):
 
     @property
     def cover_url(self):
-        """The uploaded thumbnail, or the picture of the first video we host ourselves."""
+        """The uploaded thumbnail, our own art for this course, or the first hosted video's picture."""
         if self.thumbnail:
             return self.thumbnail.url
+        art = f'images/courses/{self.slug}.webp'
+        if finders.find(art):
+            return static(art)
         lesson = Lesson.objects.filter(
             module__course=self, is_published=True
         ).exclude(hosted_video='').order_by('module__order', 'order', 'id').first()

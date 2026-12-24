@@ -43,7 +43,7 @@
     font-size: 15px;
     color: #424245;
     flex: 1;
-    margin-left: 12px;
+    margin-left: 24px;
   }
   .tf-hdr-link {
     color: #424245 !important;
@@ -55,7 +55,6 @@
   }
   .tf-hdr-link:hover, .tf-hdr-link.active {
     color: #1D1D1F !important;
-    font-weight: 600 !important;
   }
   .tf-hdr-actions {
     display: flex;
@@ -202,7 +201,12 @@
     height: 1.25em;
     line-height: 1.25em;
     white-space: nowrap;
+    text-align: center;
   }
+  /* The word that rolls in is always bold, so its width is already reserved and
+     hovering one link never pushes the links beside it. */
+  .tf-nav-roll-item + .tf-nav-roll-item,
+  .tf-hdr-link.active .tf-nav-roll-item { font-weight: 600; }
 </style>
 
 
