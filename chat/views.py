@@ -82,7 +82,7 @@ def upload_attachment(request, course_id):
     if uploaded.size > MAX_UPLOAD_BYTES:
         return JsonResponse({"status": "error", "message": "File too large"}, status=400)
     state, _ = ChatParticipantState.objects.get_or_create(room=room, user=request.user)
-    if state.is_banned or state.is_muted or room.read_only:
+    if state.is_banned or state.is_muted or not room.is_open:
         return JsonResponse({"status": "forbidden"}, status=403)
     reply_obj = room.messages.filter(id=reply_to).first() if reply_to else None
     msg = ChatMessage.objects.create(

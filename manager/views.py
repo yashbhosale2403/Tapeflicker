@@ -1,17 +1,23 @@
+import datetime
+from urllib.parse import quote
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib import messages
-from django.db.models import Sum, Count
+from django.db.models import Count, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from courses.models import Course, Enrollment, Module, Lesson, LessonResource, LiveClass
-from core.models import Event, ContactMessage
+from core.models import Event, ContactMessage, SiteSetting
 from chat.models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReport, ChatModerationLog
 from django.contrib.auth import get_user_model
-from .forms import CourseForm, EventForm, ModuleForm, LessonForm, LessonResourceForm, LiveClassForm
+from .forms import (
+    CourseForm, EventForm, LessonForm, LessonResourceForm, LiveClassForm, ModuleForm, SiteSettingForm,
+    SupportTicketForm,
+)
 
 User = get_user_model()
 from .models import AuditLog, AffiliateRecord, SupportTicket
@@ -19,41 +25,36 @@ from .models import AuditLog, AffiliateRecord, SupportTicket
 
 @staff_member_required
 def dashboard(request):
-    import datetime
-    
     total_courses = Course.objects.count()
     total_students = User.objects.filter(is_staff=False, is_superuser=False).count()
     total_enrollments = Enrollment.objects.count()
     pending_enrollments = Enrollment.objects.filter(is_active=False).count()
     recent_courses = Course.objects.order_by('-created_at')[:5]
-    upcoming_events = Event.objects.filter(is_active=True).order_by('date')[:4]
+    upcoming_events = Event.objects.filter(is_active=True, date__gte=timezone.now()).order_by('date')[:4]
     featured_courses = Course.objects.filter(is_featured=True).count()
     locked_courses = Course.objects.filter(is_locked=True).count()
     published_courses = max(0, total_courses - locked_courses)
 
     # Calculate actual revenue from active enrollments
     enrollments = Enrollment.objects.all().select_related('course')
-    revenue = sum(e.course.price for e in enrollments if e.is_active)
+    revenue = sum(e.course.current_price for e in enrollments if e.is_active)
 
     # Fetch recent logs and tickets
     recent_logs = AuditLog.objects.all().select_related('actor').order_by('-timestamp')[:5]
     recent_tickets = SupportTicket.objects.all().select_related('user').order_by('-created_at')[:5]
 
-    # Calculate monthly statistics for the last 7 months
+    # Monthly statistics: the last 7 months, and this year so far
     def get_month_range(year, month):
-        start = datetime.datetime(year, month, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
-        if month == 12:
-            end = datetime.datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
-        else:
-            end = datetime.datetime(year, month + 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
-        return start, end
+        start = timezone.make_aware(datetime.datetime(year, month, 1))
+        next_month = datetime.datetime(year + month // 12, month % 12 + 1, 1)
+        return start, timezone.make_aware(next_month)
 
-    now = timezone.now()
+    now = timezone.localtime()
     current_year = now.year
     current_month = now.month
 
     months_list = []
-    for i in range(7):
+    for i in range(max(7, current_month)):
         m = current_month - i
         y = current_year
         while m <= 0:
@@ -69,8 +70,8 @@ def dashboard(request):
 
     for y, m in months_list:
         start, end = get_month_range(y, m)
-        active_enrolls = Enrollment.objects.filter(is_active=True, enrolled_at__gte=start, enrolled_at__lt=end)
-        monthly_rev = sum(e.course.price for e in active_enrolls)
+        active_enrolls = Enrollment.objects.filter(is_active=True, enrolled_at__gte=start, enrolled_at__lt=end).select_related('course')
+        monthly_rev = sum(e.course.current_price for e in active_enrolls)
         monthly_studs = User.objects.filter(is_staff=False, is_superuser=False, date_joined__gte=start, date_joined__lt=end).count()
         
         chart_labels.append(start.strftime("%b"))
@@ -92,6 +93,9 @@ def dashboard(request):
     else:
         studs_growth = ((this_month_studs - last_month_studs) / last_month_studs) * 100.0
 
+    def chart(months):
+        return {'labels': chart_labels[-months:], 'data': chart_revenue_data[-months:]}
+
     # Format growth indicators
     rev_growth_str = f"↑ {rev_growth:.0f}%" if rev_growth >= 0 else f"↓ {abs(rev_growth):.0f}%"
     rev_growth_class = "text-mainemerald bg-mainemerald/10 border border-mainemerald/15" if rev_growth >= 0 else "text-red-400 bg-red-500/10 border border-red-500/20"
@@ -112,8 +116,7 @@ def dashboard(request):
         'published_courses': published_courses,
         'recent_logs': recent_logs,
         'recent_tickets': recent_tickets,
-        'chart_labels': chart_labels,
-        'chart_revenue_data': chart_revenue_data,
+        'revenue_charts': {'recent': chart(7), 'year': chart(current_month)},
         'rev_growth_str': rev_growth_str,
         'rev_growth_class': rev_growth_class,
         'studs_growth_str': studs_growth_str,
@@ -125,8 +128,13 @@ def dashboard(request):
 
 @staff_member_required
 def course_list(request):
-    courses = Course.objects.all().order_by('-created_at')
-    return render(request, 'manager/courses_list.html', {'courses': courses})
+    courses = Course.objects.select_related('category').annotate(
+        enrolled=Count('enrollments', filter=Q(enrollments__is_active=True))
+    ).order_by('-created_at')
+    return render(request, 'manager/courses_list.html', {
+        'courses': courses,
+        'categories': sorted({course.category.name for course in courses if course.category}),
+    })
 
 @staff_member_required
 def course_create(request):
@@ -183,7 +191,8 @@ def module_create(request, course_id):
             messages.success(request, 'Module created.')
             return redirect('manager:course_content', course_id=course.id)
     else:
-        form = ModuleForm()
+        last = course.modules.order_by('-order').first()
+        form = ModuleForm(initial={'order': last.order + 1 if last else 1})
     return render(request, 'manager/module_form.html', {'form': form, 'course': course, 'title': 'Create Module'})
 
 @staff_member_required
@@ -212,6 +221,9 @@ def module_delete(request, pk):
 @staff_member_required
 def lesson_create(request, course_id):
     course = get_object_or_404(Course, pk=course_id)
+    if not course.modules.exists():
+        messages.info(request, 'Create a module first. Lessons go inside a module.')
+        return redirect('manager:module_create', course_id=course.id)
     if request.method == 'POST':
         form = LessonForm(request.POST, request.FILES)
         form.fields['module'].queryset = course.modules.all().order_by('order')
@@ -220,7 +232,10 @@ def lesson_create(request, course_id):
             messages.success(request, 'Lesson created.')
             return redirect('manager:course_content', course_id=course.id)
     else:
-        form = LessonForm()
+        # New lessons go to the end of the last module.
+        module = course.modules.order_by('order').last()
+        last = module.lessons.order_by('-order').first()
+        form = LessonForm(initial={'module': module, 'order': last.order + 1 if last else 1})
         form.fields['module'].queryset = course.modules.all().order_by('order')
     return render(request, 'manager/lesson_form.html', {'form': form, 'course': course, 'title': 'Create Lesson'})
 
@@ -509,7 +524,7 @@ def enrollment_list(request):
 @staff_member_required
 def payment_list(request):
     enrollments = Enrollment.objects.all().select_related('user', 'course__category').order_by('-enrolled_at')
-    total_revenue = sum(e.course.price for e in enrollments if e.is_active)
+    total_revenue = sum(e.course.current_price for e in enrollments if e.is_active)
     total_commissions = AffiliateRecord.objects.filter(payout_status='Paid').aggregate(Sum('commission_earned'))['commission_earned__sum'] or 0
     net_profit = total_revenue - total_commissions
     
@@ -524,19 +539,17 @@ def payment_list(request):
 
 @staff_member_required
 def settings_view(request):
-    from core.models import SiteSetting
     setting, _ = SiteSetting.objects.get_or_create(id=1)
-    if request.method == 'POST':
-        setting.site_name = request.POST.get('site_name', 'Tapeflicker')
-        setting.contact_email = request.POST.get('contact_email', 'support@tapeflicker.com')
-        setting.maintenance_mode = request.POST.get('maintenance_mode') == 'on'
-        setting.save()
+    form = SiteSettingForm(request.POST or None, instance=setting)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
         messages.success(request, "Global site settings updated successfully.")
         return redirect('manager:settings_view')
     
     context = {
         'title': 'System Settings',
         'setting': setting,
+        'form': form,
     }
     return render(request, 'manager/settings.html', context)
 
@@ -548,23 +561,17 @@ def audit_trail(request):
 @staff_member_required
 def ticket_list(request):
     if request.method == 'POST':
-        # Create a mock ticket for testing support centers easily
-        from django.contrib.auth.models import User
-        import random
-        users = User.objects.filter(is_staff=False)
-        if users.exists():
-            user = random.choice(users)
-            SupportTicket.objects.create(
-                user=user,
-                subject=request.POST.get('subject', 'Need help with labs'),
-                category=request.POST.get('category', 'Technical'),
-                priority=request.POST.get('priority', 'Medium')
-            )
+        form = SupportTicketForm(request.POST)
+        if form.is_valid():
+            form.save()
             messages.success(request, "New support ticket created.")
-            return redirect('manager:ticket_list')
+        else:
+            messages.error(request, "The ticket was not created. Choose a student and fill in every field.")
+        return redirect('manager:ticket_list')
 
     tickets = SupportTicket.objects.all().select_related('user').order_by('-created_at')
-    return render(request, 'manager/ticket_list.html', {'tickets': tickets})
+    students = User.objects.filter(is_staff=False, is_superuser=False).order_by('username')
+    return render(request, 'manager/ticket_list.html', {'tickets': tickets, 'students': students})
 
 @staff_member_required
 def ticket_status_update(request, ticket_id):
@@ -574,7 +581,9 @@ def ticket_status_update(request, ticket_id):
         if status in ['Open', 'In Progress', 'Resolved', 'Closed']:
             ticket.status = status
             if status in ['Resolved', 'Closed']:
-                ticket.resolved_at = timezone.now()
+                ticket.resolved_at = ticket.resolved_at or timezone.now()
+            else:
+                ticket.resolved_at = None
             ticket.save()
             messages.success(request, f"Ticket #{ticket.id} status updated to {status}.")
         return redirect('manager:ticket_list')
@@ -608,7 +617,7 @@ def chat_room_management(request, room_id):
     logs = room.moderation_logs.select_related('actor', 'target_user', 'message').order_by('-created_at')[:100]
     return render(request, 'manager/chat_room_management.html', {
         'room': room,
-        'messages': messages_qs[:400],
+        'chat_messages': messages_qs[:400],  # Not 'messages': that is Django's own
         'participants': participants,
         'logs': logs,
         'q': q,
@@ -630,6 +639,7 @@ def _broadcast_room_event(room_id, payload):
     async_to_sync(layer.group_send)(f"course_chat_{room_id if isinstance(room_id, int) else room_id}", payload)
 
 @staff_member_required
+@require_POST
 def chat_delete_message(request, message_id):
     msg = get_object_or_404(ChatMessage, id=message_id)
     msg.is_deleted = True
@@ -642,6 +652,7 @@ def chat_delete_message(request, message_id):
     return redirect('manager:chat_room_management', room_id=msg.room_id)
 
 @staff_member_required
+@require_POST
 def chat_toggle_pin_message(request, message_id):
     msg = get_object_or_404(ChatMessage, id=message_id)
     msg.is_pinned = not msg.is_pinned
@@ -656,6 +667,7 @@ def chat_toggle_pin_message(request, message_id):
     return redirect('manager:chat_room_management', room_id=msg.room_id)
 
 @staff_member_required
+@require_POST
 def chat_toggle_announcement(request, message_id):
     msg = get_object_or_404(ChatMessage, id=message_id)
     msg.is_announcement = not msg.is_announcement
@@ -670,17 +682,19 @@ def chat_toggle_announcement(request, message_id):
     return redirect('manager:chat_room_management', room_id=msg.room_id)
 
 @staff_member_required
+@require_POST
 def chat_mute_user(request, state_id):
     st = get_object_or_404(ChatParticipantState, id=state_id)
     if st.muted_until and st.muted_until > timezone.now():
         st.muted_until = None
     else:
-        st.muted_until = timezone.now() + timezone.timedelta(hours=12)
+        st.muted_until = timezone.now() + datetime.timedelta(hours=12)
     st.save(update_fields=['muted_until', 'updated_at'])
     _log_mod_action(st.room, request.user, 'mute_toggle', target_user=st.user, details=str(st.muted_until))
     return redirect('manager:chat_room_management', room_id=st.room_id)
 
 @staff_member_required
+@require_POST
 def chat_ban_user(request, state_id):
     st = get_object_or_404(ChatParticipantState, id=state_id)
     st.is_banned = not st.is_banned
@@ -689,6 +703,7 @@ def chat_ban_user(request, state_id):
     return redirect('manager:chat_room_management', room_id=st.room_id)
 
 @staff_member_required
+@require_POST
 def chat_toggle_lock(request, room_id):
     room = get_object_or_404(CourseChatRoom, id=room_id)
     room.is_locked = not room.is_locked
@@ -697,6 +712,7 @@ def chat_toggle_lock(request, room_id):
     return redirect('manager:chat_room_management', room_id=room.id)
 
 @staff_member_required
+@require_POST
 def chat_toggle_readonly(request, room_id):
     room = get_object_or_404(CourseChatRoom, id=room_id)
     room.read_only = not room.read_only
@@ -705,6 +721,7 @@ def chat_toggle_readonly(request, room_id):
     return redirect('manager:chat_room_management', room_id=room.id)
 
 @staff_member_required
+@require_POST
 def chat_toggle_archive(request, room_id):
     room = get_object_or_404(CourseChatRoom, id=room_id)
     room.is_archived = not room.is_archived
@@ -714,5 +731,41 @@ def chat_toggle_archive(request, room_id):
 
 @staff_member_required
 def chat_reports(request):
-    reports = ChatReport.objects.select_related('message', 'reporter', 'message__room', 'message__user').order_by('-created_at')
+    reports = ChatReport.objects.select_related(
+        'reporter', 'message__room__course', 'message__user'
+    ).order_by('resolved', '-created_at')
     return render(request, 'manager/chat_reports.html', {'reports': reports})
+
+@staff_member_required
+@require_POST
+def chat_report_resolve(request, report_id):
+    """Closes a report once staff have dealt with it; a second click opens it again."""
+    report = get_object_or_404(ChatReport, id=report_id)
+    report.resolved = not report.resolved
+    report.save(update_fields=['resolved'])
+    messages.success(request, 'Report marked as resolved.' if report.resolved else 'Report opened again.')
+    return redirect('manager:chat_reports')
+
+# ================= SEARCH =================
+
+@staff_member_required
+def search(request):
+    """The search box at the top of every page."""
+    q = (request.GET.get('q') or '').strip()
+    groups = []
+    if q:
+        courses = Course.objects.filter(Q(title__icontains=q) | Q(instructor__icontains=q)).order_by('title')[:20]
+        people = User.objects.filter(
+            Q(username__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(email__icontains=q)
+        ).order_by('username')[:20]
+        events = Event.objects.filter(title__icontains=q).order_by('-date')[:20]
+        groups = [
+            ('Courses', [(c.title, c.instructor, reverse('manager:course_content', args=[c.id])) for c in courses]),
+            ('Students', [
+                (p.get_full_name() or p.username, f'@{p.username} {p.email}',
+                 reverse('manager:student_list') + f'?q={quote(p.username)}') for p in people
+            ]),
+            ('Events', [(e.title, e.event_type, reverse('manager:event_update', args=[e.id])) for e in events]),
+        ]
+        groups = [group for group in groups if group[1]]
+    return render(request, 'manager/search.html', {'q': q, 'groups': groups})

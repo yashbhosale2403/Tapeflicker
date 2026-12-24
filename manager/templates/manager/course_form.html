@@ -30,10 +30,19 @@
                 </div>
                 
                 <div>
-                    <label class="block text-sm font-medium text-mainmuted mb-2">URL Slug</label>
+                    <label class="block text-sm font-medium text-mainmuted mb-2">URL Slug (Optional)</label>
                     {{ form.slug }}
                     {% if form.slug.errors %}<p class="text-red-500 text-xs mt-1">{{ form.slug.errors.0 }}</p>{% endif %}
-                    <p class="text-xs text-mainmuted mt-1">Example: my-course-name (No spaces or special characters)</p>
+                    <p class="text-xs text-mainmuted mt-1">Leave empty to make it from the title. Example: my-course-name</p>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-mainmuted mb-2">Category</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {{ form.category }}
+                        {{ form.new_category }}
+                    </div>
+                    {% if form.new_category.errors %}<p class="text-red-500 text-xs mt-1">{{ form.new_category.errors.0 }}</p>{% endif %}
                 </div>
                 
                 <div>
@@ -50,12 +59,12 @@
                 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-mainmuted mb-2">Price ($)</label>
+                        <label class="block text-sm font-medium text-mainmuted mb-2">Price (₹)</label>
                         {{ form.price }}
                         {% if form.price.errors %}<p class="text-red-500 text-xs mt-1">{{ form.price.errors.0 }}</p>{% endif %}
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-mainmuted mb-2">Discount Price</label>
+                        <label class="block text-sm font-medium text-mainmuted mb-2">Discount Price (₹)</label>
                         {{ form.discount_price }}
                         {% if form.discount_price.errors %}<p class="text-red-500 text-xs mt-1">{{ form.discount_price.errors.0 }}</p>{% endif %}
                     </div>

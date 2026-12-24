@@ -1,0 +1,25 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Back soon | {{ setting.site_name }}</title>
+    <link rel="icon" type="image/png" href="{% static 'images/logo_icon.png' %}">
+    <style>
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #FFF9ED; color: #1D1D1F; font-family: -apple-system, 'Segoe UI', Inter, sans-serif; text-align: center; }
+        main { padding: 32px 20px; max-width: 460px; }
+        img { width: 200px; max-width: 60%; height: auto; }
+        h1 { font-size: 30px; letter-spacing: -.02em; margin: 20px 0 10px; }
+        p { color: #5F5F66; line-height: 1.6; margin: 0 0 12px; }
+        a { color: #C2410C; }
+    </style>
+</head>
+<body>
+    <main>
+        <img src="{% static 'images/about/flick-peek.webp' %}" alt="Flick, the {{ setting.site_name }} fox">
+        <h1>We'll be back soon</h1>
+        <p>{{ setting.site_name }} is being updated right now. Please try again in a little while.</p>
+        <p>Need help? <a href="mailto:{{ setting.contact_email }}">{{ setting.contact_email }}</a></p>
+    </main>
+</body>
+</html>

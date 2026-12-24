@@ -81,7 +81,7 @@
                             {% endif %}
                         </form>
 
-                        <a href="mailto:{{ msg.email }}?subject=Re: {{ msg.subject }}"
+                        <a href="mailto:{{ msg.email }}?subject=Re:%20{{ msg.subject|urlencode:'' }}"
                             class="text-[11px] text-mainpurple hover:text-white transition-colors flex items-center gap-1">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
                             Reply via Email

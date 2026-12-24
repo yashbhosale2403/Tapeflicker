@@ -17,19 +17,24 @@
                 <th class="px-4 py-3 text-xs text-mainmuted uppercase">Reported By</th>
                 <th class="px-4 py-3 text-xs text-mainmuted uppercase">Reason</th>
                 <th class="px-4 py-3 text-xs text-mainmuted uppercase">Time</th>
+                <th class="px-4 py-3 text-xs text-mainmuted uppercase">Actions</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-mainborder">
             {% for report in reports %}
             <tr class="hover:bg-white/5">
                 <td class="px-4 py-3 text-xs text-white">{{ report.message.room.course.title }}</td>
-                <td class="px-4 py-3 text-xs text-maintext">{{ report.message.content|truncatechars:100 }}</td>
+                <td class="px-4 py-3 text-xs text-maintext">{% if report.message.is_deleted %}<span class="text-mainmuted italic">Deleted</span>{% else %}{{ report.message.content|truncatechars:100|default:report.message.attachment_name }}{% endif %}<span class="block text-mainmuted">by {{ report.message.user.username }}</span></td>
                 <td class="px-4 py-3 text-xs text-white">{{ report.reporter.username }}</td>
                 <td class="px-4 py-3 text-xs text-maintext">{{ report.reason }}</td>
                 <td class="px-4 py-3 text-xs text-mainmuted">{{ report.created_at|date:"M d, H:i" }}</td>
+                <td class="px-4 py-3 text-xs space-x-2 whitespace-nowrap">
+                    <a href="{% url 'manager:chat_room_management' report.message.room_id %}?user={{ report.message.user.username|urlencode }}" class="text-mainaccent hover:underline">Open room</a>
+                    <form method="POST" action="{% url 'manager:chat_report_resolve' report.id %}" class="inline">{% csrf_token %}<button type="submit" class="{% if report.resolved %}text-mainmuted{% else %}text-green-600{% endif %} hover:underline">{% if report.resolved %}Reopen{% else %}Mark resolved{% endif %}</button></form>
+                </td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="px-4 py-10 text-center text-mainmuted">No reports found.</td></tr>
+            <tr><td colspan="6" class="px-4 py-10 text-center text-mainmuted">No reports found.</td></tr>
             {% endfor %}
         </tbody>
     </table>

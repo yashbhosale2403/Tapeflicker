@@ -8,7 +8,7 @@
     <div class="main-card p-5 rounded-lg border border-mainborder flex items-center justify-between shadow-subtle">
         <div>
             <span class="text-xs font-medium text-mainmuted uppercase tracking-wider block mb-1">Gross Sales Revenue</span>
-            <span class="text-2xl font-bold text-white font-sans">${{ total_revenue }}</span>
+            <span class="text-2xl font-bold text-white font-sans">₹{{ total_revenue|floatformat:"-2g" }}</span>
         </div>
         <div class="w-10 h-10 rounded bg-mainborder flex items-center justify-center text-green-500">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -17,7 +17,7 @@
     <div class="main-card p-5 rounded-lg border border-mainborder flex items-center justify-between shadow-subtle">
         <div>
             <span class="text-xs font-medium text-mainmuted uppercase tracking-wider block mb-1">Commissions Paid</span>
-            <span class="text-2xl font-bold text-red-400 font-sans">${{ total_commissions }}</span>
+            <span class="text-2xl font-bold text-red-400 font-sans">₹{{ total_commissions|floatformat:"-2g" }}</span>
         </div>
         <div class="w-10 h-10 rounded bg-mainborder flex items-center justify-center text-red-400">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
@@ -26,7 +26,7 @@
     <div class="main-card p-5 rounded-lg border border-mainborder flex items-center justify-between shadow-subtle">
         <div>
             <span class="text-xs font-medium text-mainmuted uppercase tracking-wider block mb-1">Net Earnings</span>
-            <span class="text-2xl font-bold text-mainaccent font-sans">${{ net_profit }}</span>
+            <span class="text-2xl font-bold text-mainaccent font-sans">₹{{ net_profit|floatformat:"-2g" }}</span>
         </div>
         <div class="w-10 h-10 rounded bg-mainborder flex items-center justify-center text-mainaccent">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
@@ -66,7 +66,7 @@
                     <div class="text-sm font-medium text-white course-name">{{ enrollment.course.title }}</div>
                     <div class="text-[10px] text-mainmuted">{{ enrollment.course.category.name|default:"Uncategorized" }}</div>
                 </td>
-                <td class="py-4 px-6 text-sm text-mainaccent font-bold">${{ enrollment.course.price }}</td>
+                <td class="py-4 px-6 text-sm text-mainaccent font-bold">{% include 'manager/_price.html' with course=enrollment.course %}</td>
                 <td class="py-4 px-6 text-sm text-maintext">{{ enrollment.enrolled_at|date:"M d, Y" }}</td>
                 <td class="py-4 px-6">
                     {% if enrollment.is_active %}
@@ -75,7 +75,7 @@
                     </span>
                     {% else %}
                     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-red-500/10 text-red-500 border border-red-500/20">
-                        REFUNDED
+                        SUSPENDED
                     </span>
                     {% endif %}
                 </td>

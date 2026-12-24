@@ -65,7 +65,7 @@
                 <td class="py-4 px-6">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-mainaccent to-mainpurple flex items-center justify-center text-mainbg font-bold text-sm flex-shrink-0">
-                            {{ student.profile.get_initials|default:"S" }}
+                            {% firstof student.profile.get_initials student.username|first|upper %}
                         </div>
                         <div>
                             <div class="font-medium text-white text-sm student-name">{{ student.get_full_name|default:student.username }}</div>
@@ -136,7 +136,7 @@
         const rows = document.querySelectorAll('.student-row');
         
         rows.forEach(row => {
-            const name = row.querySelector('.student-name').textContent.toLowerCase();
+            const name = row.querySelector('.student-name').parentElement.textContent.toLowerCase();
             const email = row.querySelector('.student-email').textContent.toLowerCase();
             if (name.includes(query) || email.includes(query)) {
                 row.style.display = '';
@@ -145,5 +145,12 @@
             }
         });
     });
+    // The top search box links here with ?q=
+    const asked = new URLSearchParams(location.search).get('q');
+    if (asked) {
+        const box = document.getElementById('student-search');
+        box.value = asked;
+        box.dispatchEvent(new Event('input'));
+    }
 </script>
 {% endblock %}

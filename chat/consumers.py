@@ -136,8 +136,9 @@ class CourseChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def create_message(self, payload):
+        self.room.refresh_from_db()  # Staff may have closed it since this person connected
         state, _ = ChatParticipantState.objects.get_or_create(room=self.room, user=self.user)
-        if state.is_banned or state.is_muted or self.room.read_only:
+        if state.is_banned or state.is_muted or not self.room.is_open:
             return None
         content = (payload.get("content") or "").strip()
         if not content:

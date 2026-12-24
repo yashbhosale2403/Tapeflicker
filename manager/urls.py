@@ -6,6 +6,8 @@ app_name = 'manager'
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     
+    path('search/', views.search, name='search'),
+
     # Courses
     path('courses/', views.course_list, name='course_list'),
     path('courses/new/', views.course_create, name='course_create'),
@@ -65,4 +67,5 @@ urlpatterns = [
     path('chat/room/<int:room_id>/toggle-readonly/', views.chat_toggle_readonly, name='chat_toggle_readonly'),
     path('chat/room/<int:room_id>/toggle-archive/', views.chat_toggle_archive, name='chat_toggle_archive'),
     path('chat/reports/', views.chat_reports, name='chat_reports'),
+    path('chat/reports/<int:report_id>/resolve/', views.chat_report_resolve, name='chat_report_resolve'),
 ]

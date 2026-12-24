@@ -10,6 +10,7 @@
 <div class="glass-panel p-8 rounded-xl max-w-2xl">
     <form method="POST" enctype="multipart/form-data" class="space-y-6">
         {% csrf_token %}
+        {% include 'manager/_form_errors.html' %}
         <div>
             <label class="block text-sm text-mainmuted mb-2">Resource Title</label>
             {{ form.title }}

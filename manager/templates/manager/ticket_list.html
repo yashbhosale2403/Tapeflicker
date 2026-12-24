@@ -5,7 +5,7 @@
 {% block content %}
 <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
 
-    <!-- Left Column: Create Support Ticket (Mock Tool) -->
+    <!-- Left Column: Create Support Ticket -->
     <div class="xl:col-span-1">
         <div class="glass-panel p-6 rounded-xl border border-mainborder">
             <h3 class="text-sm font-semibold text-white uppercase tracking-wider mb-6">Create Ticket</h3>
@@ -14,8 +14,18 @@
                 {% csrf_token %}
                 
                 <div>
+                    <label class="block text-xs font-medium text-mainmuted mb-2">Student</label>
+                    <select name="user" required class="w-full px-4 py-2.5 bg-mainbg border border-mainborder rounded-lg text-sm text-maintext focus:outline-none focus:border-mainaccent transition-colors">
+                        <option value="" disabled selected>Choose a student...</option>
+                        {% for student in students %}
+                        <option value="{{ student.id }}">{{ student.username }}{% if student.email %} ({{ student.email }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
                     <label class="block text-xs font-medium text-mainmuted mb-2">Subject</label>
-                    <input type="text" name="subject" required placeholder="Subject/Problem" class="w-full px-4 py-2.5 bg-mainbg border border-mainborder rounded-lg text-sm text-maintext focus:outline-none focus:border-mainaccent transition-colors">
+                    <input type="text" name="subject" maxlength="200" required placeholder="Subject/Problem" class="w-full px-4 py-2.5 bg-mainbg border border-mainborder rounded-lg text-sm text-maintext focus:outline-none focus:border-mainaccent transition-colors">
                 </div>
 
                 <div>
@@ -38,7 +48,7 @@
                 </div>
                 
                 <button type="submit" class="w-full py-2.5 px-4 bg-gradient-to-r from-mainaccent to-mainpurple text-mainbg font-bold rounded-lg hover:shadow-[0_0_15px_rgba(0,217,255,0.3)] transition-all text-sm">
-                    Generate Ticket
+                    Create Ticket
                 </button>
             </form>
         </div>

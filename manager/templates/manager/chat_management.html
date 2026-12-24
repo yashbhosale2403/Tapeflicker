@@ -30,7 +30,7 @@
                 <td class="px-5 py-4 text-sm text-maintext">{{ room.participants.count }}</td>
                 <td class="px-5 py-4">
                     <a href="{% url 'manager:chat_room_management' room.id %}" class="main-btn-primary text-xs py-1.5 px-3 inline-block">Moderate</a>
-                    <a href="{% url 'manager:chat_toggle_archive' room.id %}" class="main-btn-ghost text-xs py-1.5 px-3 inline-block">{% if room.is_archived %}Unarchive{% else %}Archive{% endif %}</a>
+                    <form method="POST" action="{% url 'manager:chat_toggle_archive' room.id %}" class="inline">{% csrf_token %}<button type="submit" class="main-btn-ghost text-xs py-1.5 px-3 inline-block">{% if room.is_archived %}Unarchive{% else %}Archive{% endif %}</button></form>
                 </td>
             </tr>
             {% empty %}

@@ -69,10 +69,12 @@ def settings_view(request):
         if last_name: user.last_name = last_name
         user.save()
         
-        profile = user.profile
+        # Accounts made from the command line have no profile, so no avatar to change.
+        profile = getattr(user, 'profile', None)
         # Only gallery avatars can be chosen; anything else keeps the current one.
-        if avatar_url in AVATAR_CHOICES: profile.avatar_url = avatar_url
-        profile.save()
+        if profile and avatar_url in AVATAR_CHOICES:
+            profile.avatar_url = avatar_url
+            profile.save()
         
         return redirect('dashboard:settings')
         

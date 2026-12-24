@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.shortcuts import render
 
 class ContentSecurityPolicyMiddleware:
     """
@@ -36,3 +37,20 @@ class ContentSecurityPolicyMiddleware:
             
         return response
 
+class MaintenanceModeMiddleware:
+    """Shows visitors a holding page while Maintenance Mode is on in the Main Dashboard's settings."""
+    # Staff must still be able to sign in and switch it off.
+    ALWAYS_OPEN = ('/accounts/', '/admin/', '/main/', settings.STATIC_URL, settings.MEDIA_URL)
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not request.path.startswith(self.ALWAYS_OPEN) and not request.user.is_staff:
+            from core.models import SiteSetting
+            setting = SiteSetting.objects.filter(pk=1).first()
+            if setting and setting.maintenance_mode:
+                response = render(request, 'maintenance.html', {'setting': setting}, status=503)
+                response['Retry-After'] = '3600'
+                return response
+        return self.get_response(request)

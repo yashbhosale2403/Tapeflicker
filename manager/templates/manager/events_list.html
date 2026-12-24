@@ -3,12 +3,12 @@
 {% block header_title %}Events{% endblock %}
 
 {% block content %}
-<div class="flex justify-between items-center mb-8">
+<div class="flex flex-wrap justify-between items-center gap-4 mb-8">
     <div class="flex items-center gap-4">
         <!-- Search Bar -->
         <div class="relative">
             <svg class="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-mainmuted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-            <input type="text" placeholder="Search events..." class="pl-10 pr-4 py-2 bg-mainbg border border-mainborder rounded-lg text-sm text-maintext focus:outline-none focus:border-mainaccent transition-colors w-64">
+            <input type="search" id="event-search" aria-label="Search events" placeholder="Search events..." class="pl-10 pr-4 py-2 bg-mainbg border border-mainborder rounded-lg text-sm text-maintext focus:outline-none focus:border-mainaccent transition-colors w-64">
         </div>
     </div>
     
@@ -32,7 +32,7 @@
         </thead>
         <tbody class="divide-y divide-mainborder">
             {% for event in events %}
-            <tr class="hover:bg-white/5 transition-colors group">
+            <tr class="event-row hover:bg-white/5 transition-colors group">
                 <td class="py-4 px-6 font-medium text-white text-sm">{{ event.title }}</td>
                 <td class="py-4 px-6 text-sm text-maintext">{{ event.event_type }}</td>
                 <td class="py-4 px-6 text-sm text-maintext">{{ event.date|date:"M d, Y h:i A" }}</td>
@@ -48,10 +48,10 @@
                     {% endif %}
                 </td>
                 <td class="py-4 px-6 text-right">
-                    <a href="{% url 'manager:event_update' event.id %}" class="inline-block text-mainmuted hover:text-mainaccent transition-colors p-2">
+                    <a href="{% url 'manager:event_update' event.id %}" title="Edit event" class="inline-block text-mainmuted hover:text-mainaccent transition-colors p-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                     </a>
-                    <a href="{% url 'manager:event_delete' event.id %}" class="inline-block text-mainmuted hover:text-red-500 transition-colors p-2 ml-1">
+                    <a href="{% url 'manager:event_delete' event.id %}" title="Delete event" class="inline-block text-mainmuted hover:text-red-500 transition-colors p-2 ml-1">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                     </a>
                 </td>
@@ -68,4 +68,13 @@
     </table>
     </div>
 </div>
+
+<script>
+    document.getElementById('event-search').addEventListener('input', event => {
+        const query = event.target.value.toLowerCase().trim();
+        document.querySelectorAll('.event-row').forEach(row => {
+            row.style.display = row.cells[0].textContent.toLowerCase().includes(query) ? '' : 'none';
+        });
+    });
+</script>
 {% endblock %}

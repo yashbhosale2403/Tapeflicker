@@ -61,6 +61,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'tapeflicker_proj.middleware.ContentSecurityPolicyMiddleware',
+    'tapeflicker_proj.middleware.MaintenanceModeMiddleware',
 ]
 
 ROOT_URLCONF = 'tapeflicker_proj.urls'
@@ -136,15 +137,15 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Times are stored in UTC, and typed and shown in this time zone.
+TIME_ZONE = 'Asia/Kolkata'
 
 USE_I18N = True
 
 USE_TZ = True
 
-# Live classes are scheduled and shown in this time zone. The rest of the site
-# uses TIME_ZONE; changing that would shift the times of existing events.
-LIVE_CLASS_TIME_ZONE = 'Asia/Kolkata'
+# Live classes are scheduled and shown in this time zone.
+LIVE_CLASS_TIME_ZONE = TIME_ZONE
 
 
 # Static files (CSS, JavaScript, Images)

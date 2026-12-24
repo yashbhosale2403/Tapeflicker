@@ -17,6 +17,11 @@ class CourseChatRoom(models.Model):
     def __str__(self):
         return self.title or f"{self.course.title} Chat"
 
+    @property
+    def is_open(self):
+        """Whether new messages can be posted."""
+        return not (self.is_locked or self.read_only or self.is_archived)
+
     def can_access(self, user):
         if not user.is_authenticated:
             return False

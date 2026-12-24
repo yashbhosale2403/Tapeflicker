@@ -46,7 +46,7 @@ class Testimonial(models.Model):
 
 class SiteSetting(models.Model):
     site_name = models.CharField(max_length=100, default="Tapeflicker")
-    contact_email = models.EmailField(default="support@tapeflicker.com")
+    contact_email = models.EmailField(default="tapeflicker8411@gmail.com")
     maintenance_mode = models.BooleanField(default=False)
     
     def __str__(self):

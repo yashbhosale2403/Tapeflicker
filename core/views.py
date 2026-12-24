@@ -8,7 +8,7 @@ from django.utils.formats import date_format
 from django.utils.html import strip_tags
 from django.utils.text import Truncator
 from courses.models import Course, Category
-from .models import Event, Testimonial, HeroSection, Stat, AboutPage, ContactMessage
+from .models import Event, Testimonial, HeroSection, Stat, AboutPage, ContactMessage, SiteSetting
 
 def _course_cards():
     """The courses on the site right now, as the home page's cards need them."""
@@ -119,7 +119,10 @@ def contact(request):
     if request.method == 'POST':
         return _receive_message(request)
     # Links such as an event's "I'm interested" fill in the subject
-    return render(request, 'core/contact.html', {'subject': request.GET.get('about', '')[:200]})
+    return render(request, 'core/contact.html', {
+        'subject': request.GET.get('about', '')[:200],
+        'contact_email': (SiteSetting.objects.filter(pk=1).first() or SiteSetting()).contact_email,
+    })
 
 # Events have no end time, so one counts as live for this long after it starts
 EVENT_LIVE_HOURS = 3

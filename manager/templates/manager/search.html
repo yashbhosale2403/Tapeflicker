@@ -1,0 +1,20 @@
+{% extends 'manager/base.html' %}
+
+{% block header_title %}Search{% endblock %}
+
+{% block content %}
+<h2 class="text-2xl font-bold text-white mb-6">{% if q %}Results for “{{ q }}”{% else %}Search{% endif %}</h2>
+{% for title, results in groups %}
+<div class="glass-panel rounded-xl overflow-hidden mb-5 max-w-3xl">
+    <h3 class="px-5 py-3 text-xs font-semibold text-mainmuted uppercase tracking-wider border-b border-mainborder">{{ title }}</h3>
+    {% for name, note, url in results %}
+    <a href="{{ url }}" class="block px-5 py-3 border-b border-mainborder last:border-b-0 hover:bg-[#FFF3D2] transition-colors">
+        <span class="block text-sm font-medium text-white">{{ name }}</span>
+        <span class="block text-xs text-mainmuted">{{ note }}</span>
+    </a>
+    {% endfor %}
+</div>
+{% empty %}
+<p class="text-sm text-mainmuted">{% if q %}Nothing matches. Try part of a course title, a student's name or email, or an event title.{% else %}Type in the box at the top to find a course, a student or an event.{% endif %}</p>
+{% endfor %}
+{% endblock %}

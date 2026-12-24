@@ -13,21 +13,27 @@
 <div class="glass-panel p-8 rounded-xl max-w-2xl">
     <form method="POST" enctype="multipart/form-data" class="space-y-6">
         {% csrf_token %}
+        {% include 'manager/_form_errors.html' %}
         
         <div>
             <label class="block text-sm font-medium text-mainmuted mb-2">Event Title</label>
             {{ form.title }}
         </div>
         
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
                 <label class="block text-sm font-medium text-mainmuted mb-2">Event Type</label>
                 {{ form.event_type }}
             </div>
             <div>
-                <label class="block text-sm font-medium text-mainmuted mb-2">Date & Time</label>
+                <label class="block text-sm font-medium text-mainmuted mb-2">Date & Time (IST)</label>
                 {{ form.date }}
             </div>
+        </div>
+        
+        <div>
+            <label class="block text-sm font-medium text-mainmuted mb-2">Host</label>
+            {{ form.instructor }}
         </div>
         
         <div>
@@ -38,6 +44,17 @@
         <div>
             <label class="block text-sm font-medium text-mainmuted mb-2">Description</label>
             {{ form.description }}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-mainmuted mb-2">Highlights (Optional)</label>
+                {{ form.highlights }}
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-mainmuted mb-2">Requirements (Optional)</label>
+                {{ form.requirements }}
+            </div>
         </div>
 
         <div>

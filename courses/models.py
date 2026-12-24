@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -74,8 +75,8 @@ class Course(models.Model):
     slug = models.SlugField(unique=True)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='courses')
     instructor = models.CharField(max_length=100)
-    price = models.DecimalField(max_digits=6, decimal_places=2)
-    discount_price = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    price = models.DecimalField(max_digits=10, decimal_places=2)
+    discount_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     difficulty = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES)
     description = models.TextField()
     learning_outcomes = models.TextField(blank=True, help_text="Enter learning outcomes separated by new lines.")
@@ -105,6 +106,13 @@ class Course(models.Model):
     
     def __str__(self):
         return self.title
+
+    @property
+    def current_price(self):
+        """What a student pays today: nothing for a free course, else the discount price if there is one."""
+        if self.is_free:
+            return Decimal(0)
+        return self.price if self.discount_price is None else self.discount_price
 
     @property
     def cover_url(self):
