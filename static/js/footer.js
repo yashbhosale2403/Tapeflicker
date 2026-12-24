@@ -156,8 +156,18 @@ function footer(cv) {
       c.moveTo(x + r * .245, y); c.arc(x, y, r * .245, 0, TAU, true);
     }
     c.fill('evenodd');
-    c.strokeStyle = '#0071E3'; c.lineWidth = r * .035; c.beginPath(); c.arc(0, 0, r * .91, 0, TAU); c.stroke();
-    c.fillStyle = '#0071E3'; disc(0, 0, r * .2);
+    // neon blue: light spreads from both sides of the ring and out of the centre
+    const glow = (from, to, stops) => {
+      const g = c.createRadialGradient(0, 0, from, 0, 0, to);
+      for (const [at, a] of stops) g.addColorStop(at, `rgba(0, 110, 255, ${a})`);
+      c.fillStyle = g; disc(0, 0, to);
+    };
+    c.globalCompositeOperation = 'lighter';
+    glow(r * .6, r * 1.22, [[0, 0], [.25, .12], [.42, .45], [.5, .95], [.58, .45], [.75, .14], [1, 0]]);
+    glow(r * .1, r * .56, [[0, 1], [.22, .8], [.4, .38], [.68, .1], [1, 0]]);
+    c.globalCompositeOperation = 'source-over';
+    c.strokeStyle = '#1E90FF'; c.lineWidth = r * .04; c.beginPath(); c.arc(0, 0, r * .91, 0, TAU); c.stroke();
+    c.fillStyle = '#1E90FF'; disc(0, 0, r * .2);
     c.fillStyle = bg; disc(0, 0, r * .055);
     for (let i = 0; i < 3; i++) { c.rotate(TAU / 3); c.fillRect(-r * .022, -r * .15, r * .044, r * .09); }
     c.restore();
