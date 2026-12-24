@@ -70,3 +70,16 @@ class ChatSocketTests(TransactionTestCase):
         with patch.object(validator, 'allowed_origins', ['testserver']):
             self.assertTrue(self.can_connect(self.socket(self.user)))
             self.assertFalse(self.can_connect(self.socket(self.user, origin='http://evil.example')))
+
+    def test_course_page_links_to_the_chat_for_enrolled_students(self):
+        client = Client()
+        page, chat = f'/courses/{self.course.id}/', f'/chat/course/{self.course.id}/'
+        self.assertNotContains(client.get(page), chat)
+        client.force_login(self.user)
+        self.assertNotContains(client.get(page), chat)
+        Enrollment.objects.create(user=self.user, course=self.course)
+        self.assertContains(client.get(page), chat)
+        self.assertEqual(client.get(chat).status_code, 200)
+        # An archived room can't be opened, so there is no button for it
+        CourseChatRoom.objects.update(is_archived=True)
+        self.assertNotContains(client.get(page), chat)

@@ -175,6 +175,33 @@
     color: #FFFFFF !important;
   }
 
+  .btn-course-chat {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 15px 24px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(0, 113, 227, 0.35);
+    color: #0071E3;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.25s ease, border-color 0.25s ease;
+  }
+
+  .btn-course-chat:hover {
+    background: rgba(0, 113, 227, 0.08);
+    border-color: #0071E3;
+  }
+
+  [data-theme="dark"] .btn-course-chat {
+    color: #4DB8FF;
+    border-color: rgba(77, 184, 255, 0.4);
+  }
+
   .btn-whatsapp-primary {
     display: flex;
     align-items: center;
@@ -346,6 +373,12 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                         </svg>
                     </a>
+                    {% if not course.chat_room.is_archived %}
+                    <a href="{% url 'chat:course_room' course.id %}" class="btn-course-chat">
+                        <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5Z"/></svg>
+                        <span>Course Chat</span>
+                    </a>
+                    {% endif %}
                     {% elif course.is_free %}
                     <form id="enroll-form" action="{% url 'courses:enroll_free' course.id %}" method="POST" style="width: 100%; margin: 0;">
                         {% csrf_token %}
