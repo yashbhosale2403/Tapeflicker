@@ -1,37 +1,37 @@
 {% load static %}
 <!-- Film reel footer: the tape breaks into dots that write "Tapeflicker" (drawn by static/js/footer.js) -->
 <style>
-#tf-footer { background: #FBFBFD !important; border: 0 !important; color: #1D1D1F !important; position: relative; overflow: hidden; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
-html[data-theme="dark"] #tf-footer { background: #0B0B0E !important; color: #F5F5F7 !important; }
-#tf-footer .tf-foot-in { max-width: 1240px; margin: 0 auto; padding: 0 44px; }
-#tf-footer canvas { display: block; width: 100%; height: 330px; }
-#tf-footer nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px 32px; padding: 18px 0 36px; font-size: 16px; font-weight: 500; }
+/* Solid black in light and dark mode, and about as tall as a normal footer (290px) */
+#tf-footer { background: #000 !important; border: 0 !important; color: #F5F5F7 !important; position: relative; overflow: hidden; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
+html[data-theme="dark"] #tf-footer { border-top: 1px solid rgba(255, 255, 255, .14) !important; }
+#tf-footer .tf-foot-in { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+#tf-footer canvas { display: block; width: 100%; height: clamp(150px, 20vw, 238px); }
+#tf-footer .tf-foot-base { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 20px; padding: 14px 0 17px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: 14px; line-height: 20px; color: #A1A1A6; }
+#tf-footer nav { display: flex; gap: 12px clamp(14px, 2.4vw, 28px); font-weight: 500; color: #F5F5F7; }
 #tf-footer a, #tf-footer button { color: inherit; text-decoration: none; }
-#tf-footer a:hover, #tf-footer button:hover { color: #0071E3; }
-html[data-theme="dark"] #tf-footer a:hover, html[data-theme="dark"] #tf-footer button:hover { color: #2997FF; }
-#tf-footer a:focus-visible, #tf-footer button:focus-visible { outline: 3px solid #0071E3; outline-offset: 4px; border-radius: 4px; }
-#tf-footer .tf-foot-base { display: flex; justify-content: space-between; gap: 20px; padding: 20px 0 24px; border-top: 1px solid rgba(0, 0, 0, .1); font-size: 14px; color: #6E6E73; }
-html[data-theme="dark"] #tf-footer .tf-foot-base { border-color: rgba(255, 255, 255, .16); color: #A1A1A6; }
+#tf-footer a:hover, #tf-footer button:hover { color: #2997FF; }
+#tf-footer a:focus-visible, #tf-footer button:focus-visible { outline: 3px solid #2997FF; outline-offset: 4px; border-radius: 4px; }
 #tf-footer button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 .tf-scroll-progress { position: fixed; left: 0; bottom: 0; height: 3px; width: 0; background: linear-gradient(90deg, #0071E3 0%, #00B4FF 50%, #6366F1 100%); z-index: 100; transition: width .08s linear; }
-@media (max-width: 859px) {
+@media (max-width: 559px) {
   #tf-footer .tf-foot-in { padding: 0 20px; }
-  #tf-footer canvas { height: min(66vw, 520px); }
-  #tf-footer nav { justify-content: flex-start; gap: 12px 22px; padding: 20px 0 32px; }
+  #tf-footer canvas { height: 63vw; }
+  #tf-footer .tf-foot-base { border: 0; }
+  #tf-footer nav { order: -1; width: 100%; gap: 22px; font-size: 15px; padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, .16); }
 }
 </style>
 
 <footer id="tf-footer">
   <canvas id="tf-foot-film" role="img" aria-label="Tapeflicker" data-film="{% static 'images/footer_film.webp' %}"></canvas>
   <div class="tf-foot-in">
-    <nav aria-label="Footer">
-      <a href="{% url 'courses:list' %}">Courses</a>
-      <a href="{% url 'core:event_list' %}">Events</a>
-      <a href="{% url 'core:about' %}">About</a>
-      <a href="{% url 'core:contact' %}">Contact</a>
-    </nav>
     <div class="tf-foot-base">
       <span>© {% now "Y" %} Tapeflicker</span>
+      <nav aria-label="Footer">
+        <a href="{% url 'courses:list' %}">Courses</a>
+        <a href="{% url 'core:event_list' %}">Events</a>
+        <a href="{% url 'core:about' %}">About</a>
+        <a href="{% url 'core:contact' %}">Contact</a>
+      </nav>
       <button type="button" id="tf-back-to-top">Back to top ↑</button>
     </div>
   </div>

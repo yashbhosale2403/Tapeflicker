@@ -29,16 +29,9 @@ function footer(cv) {
   const mod = (a, b) => ((a % b) + b) % b;
   const ease = e => e * e * (3 - 2 * e);
   const film = new Image();
-  let D, w, H, geo, dots = [], ink, bg, colors;
+  const ink = '#38383F', bg = '#000', colors = ['#2997FF', '#2997FF', '#0A84FF', '#F5F5F7', '#7D7FFF'];
+  let D, w, H, geo, dots = [];
   let time = 0, last = 0, seen = false, ready = false, mouse = null;
-
-  function theme() {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    ink = dark ? '#34343B' : '#1D1D1F';
-    bg = dark ? '#0B0B0E' : '#FBFBFD';
-    colors = dark ? ['#2997FF', '#2997FF', '#0A84FF', '#F5F5F7', '#7D7FFF']
-                  : ['#0071E3', '#0071E3', '#2997FF', '#0056B8', '#6366F1'];
-  }
 
   // Points every STEP px along a curve, each with its direction
   function measure(fn) {
@@ -76,15 +69,15 @@ function footer(cv) {
     D = Math.min(2, devicePixelRatio || 1);
     w = cv.clientWidth; H = cv.clientHeight;
     cv.width = w * D; cv.height = H * D;
-    const small = innerWidth < 860;
-    const side = small ? 20 : Math.max(44, (w - 1240) / 2 + 44), wide = w - side * 2;
-    const k = small ? wide / 335 : wide / 1152;
-    const r = (small ? 54 : 112) * k, h = (small ? 15.5 : 28) * k, R = (small ? 38 : 64) * k;
-    const nameW = small ? wide : wide * .54, gap = small ? Math.max(2.4, 2.6 * k) : 4.2 * k;
+    const small = innerWidth < 560;
+    const side = small ? 20 : Math.max(24, (w - 1240) / 2 + 24), wide = w - side * 2;
+    const k = small ? wide / 335 : wide / 1192;
+    const r = (small ? 54 : 92) * k, h = (small ? 15.5 : 24) * k, R = (small ? 38 : 53) * k;
+    const nameW = small ? wide : wide * .54, gap = small ? Math.max(2.4, 2.6 * k) : Math.max(2.6, 4.2 * k);
     const { at, tall } = letters(nameW, gap);
-    const ox = w - side - nameW, oy = small ? H - tall - 4 : H / 2 - tall * .5 + 6;
-    const cx = side + r, cy = small ? 20 * k + r : H - r - 26;
-    const y0 = cy + r - h - 1, lx = small ? w * .53 : cx + r + 106 * k;
+    const ox = w - side - nameW, oy = small ? H - tall - 4 : H / 2 - tall * .5;
+    const cx = side + r, cy = small ? 20 * k + r : H / 2 + 6 * k;
+    const y0 = cy + r - h - 1, lx = small ? w * .53 : cx + r + 104 * k;
     const ex = small ? w - side - 14 : ox - 26 * k, drift = R * .9, wave = (small ? 6 : 16) * k;
     const pts = measure(t => {
       if (t < 1 / 3) { const e = t * 3; return [cx + (lx - cx) * e, y0 - wave * Math.sin(Math.PI * e) ** 2]; }
@@ -92,7 +85,7 @@ function footer(cv) {
       const e = t * 3 - 2;
       return [lx + drift + e * (ex - lx - drift), y0 - e ** 1.8 * (small ? 10 : 20) * k];
     });
-    geo = { r, h, cx, cy, pts, gap, end: pts[pts.length - 1], reach: small ? 48 * k : 88 };
+    geo = { r, h, cx, cy, pts, gap, end: pts[pts.length - 1], reach: small ? 48 * k : 80 * k };
     const old = dots;
     dots = at.map(([x, y], i) => ({
       tx: ox + x, ty: oy + y, x: ox + x, y: oy + y, vx: 0, vy: 0,
@@ -201,7 +194,7 @@ function footer(cv) {
   async function start() {
     film.src = cv.dataset.film;
     await Promise.all([film.decode(), document.fonts.load('600 100px Sora', NAME).catch(() => {})]);
-    theme(); layout(); draw();
+    layout(); draw();
     ready = true;
   }
   let starting, near = false;
@@ -218,6 +211,4 @@ function footer(cv) {
     if (!ready || innerWidth === width) return;   // phones resize when the address bar hides
     width = innerWidth; layout(); draw();
   });
-  new MutationObserver(() => { theme(); if (ready) draw(); })
-    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }

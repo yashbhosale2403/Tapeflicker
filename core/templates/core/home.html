@@ -120,7 +120,7 @@ window.stopProp = function(e) {
   .tf-event-tag { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; color: #fff; }
   .tf-event-btn { font: inherit; font-size: 12.5px; font-weight: 500; padding: 8px 15px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(0,0,0,.14); background: #fff; color: #1D1D1F; }
   .tf-event-btn.is-active { border-color: transparent; background: #1D1D1F; color: #fff; }
-  .tf-gear-card { position: relative; flex: 0 0 auto; width: 26%; min-width: 0; margin: 0 -4.5%; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); overflow: hidden; cursor: pointer; transform-style: preserve-3d; will-change: transform; transition: transform .45s cubic-bezier(.22,1,.36,1), opacity .45s ease, box-shadow .45s ease; }
+  .tf-gear-card { position: relative; flex: 0 0 auto; width: 26%; min-width: 0; margin: 0 -4.5%; border-radius: 16px; background: #fff; border: 1px solid rgba(0,0,0,.07); overflow: hidden; cursor: pointer; transform-style: preserve-3d; will-change: transform; transition: transform .7s cubic-bezier(.22,1,.36,1), opacity .7s ease, box-shadow .7s ease; }
   .tf-gear-thumb { position: relative; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; background-color: #F2F2F5; background-position: center; background-size: cover; background-repeat: no-repeat; }
   .tf-gear-btn { font: inherit; font-size: 12px; font-weight: 500; padding: 7px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; border: 1px solid rgba(0,0,0,.14); background: #fff; color: #1D1D1F; }
   .tf-gear-btn.is-active { border-color: transparent; background: #1D1D1F; color: #fff; }
@@ -302,7 +302,7 @@ window.stopProp = function(e) {
     </div>
     <div style="display: flex; align-items: center; justify-content: center; min-height: clamp(300px, 34vw, 420px); perspective: 1400px; width: 100%; padding: 0 2%;">
       <sc-for list="{{ gear }}" as="g" hint-placeholder-count="3">
-        <div onClick="{{ g.focus }}" onMouseEnter="{{ g.focus }}" class="tf-gear-card {{ g.posClass }}">
+        <div onClick="{{ g.focus }}" onMouseEnter="{{ g.focus }}" onMouseLeave="{{ g.rest }}" class="tf-gear-card {{ g.posClass }}">
           <div class="tf-gear-thumb {{ g.imgClass }}">
             <span style="position: absolute; left: 10px; top: 10px; font-size: 10.5px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(8px);">Out of stock</span>
           </div>
@@ -724,7 +724,9 @@ class Component extends DCLogic {
           notified: on,
           posClass: "tf-gear-pos-" + offKey,
           imgClass: "tf-gear-img-" + i,
-          focus: () => this.setState({ gearFocus: i }),
+          focus: () => { clearTimeout(this._gearRest); this.setState({ gearFocus: i }); },
+          // Mouse left the card: glide back to the middle card, unless it goes straight onto another one
+          rest: () => { clearTimeout(this._gearRest); this._gearRest = setTimeout(() => this.setState({ gearFocus: 2 }), 140); },
           btnLabel: on ? "✓ We'll ping you" : "Notify me",
           notify: () => this.setState(s => ({ notified: s.notified.includes(i) ? s.notified : s.notified.concat(i) })),
         };

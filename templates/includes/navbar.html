@@ -1,5 +1,7 @@
 {% load static %}
 <style>
+  :root { --tf-nav-h: 68px; }
+  @media (max-width: 859px) { :root { --tf-nav-h: 60px; } }
   .tf-navbar-root {
     position: sticky;
     top: 0;
@@ -13,7 +15,7 @@
     max-width: 1280px;
     margin: 0 auto;
     padding: 0 clamp(18px, 4vw, 44px);
-    height: 56px;
+    height: var(--tf-nav-h);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -23,10 +25,10 @@
   .tf-hdr-logo {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     color: #1D1D1F !important;
     text-decoration: none !important;
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 600;
     letter-spacing: -.02em;
     flex-shrink: 0;
@@ -37,8 +39,8 @@
   .tf-hdr-nav {
     display: flex;
     align-items: center;
-    gap: clamp(14px, 2vw, 24px);
-    font-size: 13px;
+    gap: clamp(14px, 2vw, 30px);
+    font-size: 15px;
     color: #424245;
     flex: 1;
     margin-left: 12px;
@@ -46,7 +48,7 @@
   .tf-hdr-link {
     color: #424245 !important;
     text-decoration: none !important;
-    font-size: 13px !important;
+    font-size: 15px !important;
     font-weight: 400 !important;
     white-space: nowrap !important;
     transition: color 0.15s ease !important;
@@ -58,13 +60,13 @@
   .tf-hdr-actions {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: clamp(12px, 1.4vw, 18px);
     flex-shrink: 0;
   }
   .tf-hdr-btn {
-    font-size: 12.5px !important;
+    font-size: 14.5px !important;
     font-weight: 500 !important;
-    padding: 7px 16px !important;
+    padding: 9px 20px !important;
     border-radius: 999px !important;
     border: 0 !important;
     cursor: pointer !important;
@@ -86,7 +88,7 @@
     cursor: pointer;
     color: #1D1D1F;
   }
-  @media (max-width: 768px) {
+  @media (max-width: 859px) {
     .tf-hdr-nav, .tf-hdr-actions {
       display: none !important;
     }
@@ -128,6 +130,9 @@
   html[data-theme="dark"] .tf-hdr-link.active {
     color: #FFFFFF !important;
   }
+  html[data-theme="dark"] .tf-mobile-btn { color: #E4E4E6; }
+  html[data-theme="dark"] #tf-mobile-drawer { background: #111116 !important; border-bottom-color: rgba(255,255,255,0.12) !important; }
+  html[data-theme="dark"] #tf-mobile-drawer a:not(.tf-hdr-btn):not([href*="logout"]) { color: #E4E4E6 !important; }
   html[data-theme="dark"] .tf-hdr-btn {
     background: #FFFFFF !important;
     color: #111116 !important;
@@ -206,7 +211,7 @@
     
     <!-- Brand Logo -->
     <a href="{% url 'core:home' %}" class="tf-hdr-logo">
-      <img src="{% static 'images/tapeflicker_brand_logo_transparent.png' %}" alt="Tapeflicker" style="height: 24px; width: auto; display: block;" />
+      <img src="{% static 'images/tapeflicker_brand_logo_transparent.png' %}" alt="Tapeflicker" style="height: 30px; width: auto; display: block;" />
       <span>Tapeflicker</span>
     </a>
 
@@ -228,8 +233,8 @@
 
     <!-- User Action Links -->
     <div class="tf-hdr-actions">
-      <button type="button" data-theme-toggle style="background: transparent; border: 1px solid rgba(0,0,0,0.12); border-radius: 999px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s ease;" title="Toggle Dark/Light Mode">
-        <span class="theme-toggle-icon" style="font-size: 14px;">🌙</span>
+      <button type="button" data-theme-toggle style="background: transparent; border: 1px solid rgba(0,0,0,0.12); border-radius: 999px; width: 40px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.15s ease;" title="Toggle Dark/Light Mode">
+        <span class="theme-toggle-icon" style="font-size: 16px;">🌙</span>
       </button>
 
       {% if request.user.is_authenticated %}
@@ -254,7 +259,7 @@
 
     <!-- Mobile Menu Toggle Button -->
     <button type="button" id="tf-nav-mobile-btn" class="tf-mobile-btn" aria-label="Toggle Navigation Menu">
-      <svg style="width: 22px; height: 22px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg style="width: 26px; height: 26px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
       </svg>
     </button>
@@ -262,7 +267,7 @@
 </header>
 
 <!-- Mobile Navigation Drawer -->
-<div id="tf-mobile-drawer" style="display: none; position: fixed; top: 56px; left: 0; right: 0; background: #ffffff; border-bottom: 1px solid rgba(0,0,0,0.1); z-index: 998; padding: 20px 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;">
+<div id="tf-mobile-drawer" style="display: none; position: fixed; top: var(--tf-nav-h); left: 0; right: 0; background: #ffffff; border-bottom: 1px solid rgba(0,0,0,0.1); z-index: 998; padding: 20px 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;">
   <div style="display: flex; flex-direction: column; gap: 14px;">
     <a href="{% url 'courses:list' %}" style="font-size: 15px; font-weight: 500; color: #1D1D1F; text-decoration: none; padding: 6px 0;">Courses</a>
     <a href="{% url 'core:event_list' %}" style="font-size: 15px; font-weight: 500; color: #1D1D1F; text-decoration: none; padding: 6px 0;">Events</a>
@@ -347,19 +352,12 @@
       }
     });
 
-    // Mobile menu drawer handling
-    document.addEventListener('DOMContentLoaded', function() {
-      var mobileBtn = document.getElementById('tf-nav-mobile-btn');
-      var mobileDrawer = document.getElementById('tf-mobile-drawer');
-      if (mobileBtn && mobileDrawer) {
-        mobileBtn.addEventListener('click', function() {
-          if (mobileDrawer.style.display === 'none' || !mobileDrawer.style.display) {
-            mobileDrawer.style.display = 'block';
-          } else {
-            mobileDrawer.style.display = 'none';
-          }
-        });
-      }
+    // Mobile menu: listen on the document, because the home page redraws the bar after it loads
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.tf-mobile-btn')) return;
+      document.querySelectorAll('#tf-mobile-drawer').forEach(function(drawer) {
+        drawer.style.display = drawer.style.display === 'block' ? 'none' : 'block';
+      });
     });
   })();
 </script>
