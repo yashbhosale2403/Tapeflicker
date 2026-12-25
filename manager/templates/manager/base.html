@@ -6,39 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Main | Tapeflicker{% endblock %}</title>
     <!-- Favicon / Logo Icon -->
-    <link rel="icon" type="image/png" href="{% static 'images/logo_icon.png' %}">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        mainbg: '#FFF9ED',         // Light yellow/cream background
-                        mainpanel: '#FFFFFF',      // White panel
-                        maincard: '#FFFFFF',       // White card
-                        mainborder: '#F3E8C0',     // Light border
-                        mainaccent: '#FB923C',     // Orange accent
-                        mainpurple: '#8b5cf6',     // Violet-500
-                        mainblue: '#3b82f6',       // Blue-500
-                        mainemerald: '#10b981',    // Emerald-500
-                        maintext: '#1F2937',       // Dark text
-                        mainmuted: '#8B8D97',      // Muted text
-                        maindim: '#6B7280',        // Dim text
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        sora: ['Inter', 'sans-serif'],
-                    },
-                    boxShadow: {
-                        'card': '0 1px 3px 0 rgba(0,0,0,0.1), 0 1px 2px -1px rgba(0,0,0,0.1)',
-                        'subtle': '0 1px 2px 0 rgba(0,0,0,0.05)',
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * { box-sizing: border-box; }
         body {
@@ -198,6 +168,7 @@
     </style>
     {% block extra_head %}{% endblock %}
     {% include 'includes/mobile_css.html' %}
+    <link rel="stylesheet" href="{% static 'css/tailwind.main.css' %}?v=1">
 </head>
 <body class="flex h-screen overflow-hidden antialiased">
 
@@ -213,7 +184,7 @@
         <div class="px-5 py-5 border-b border-white/5 flex-shrink-0">
             <a href="{% url 'manager:dashboard' %}" class="flex items-center gap-3 group">
                 <div class="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center shadow-lg flex-shrink-0">
-                    <img src="{% static 'images/logo_icon.png' %}" alt="Tapeflicker Logo" class="w-full h-full object-contain">
+                    <img src="{% static 'images/logo_icon.webp' %}" alt="Tapeflicker Logo" class="w-full h-full object-contain">
                 </div>
                 <div>
                     <div class="text-sm font-sans italic font-black tracking-tight text-white leading-none">Tape<span class="text-mainaccent">flicker</span></div>

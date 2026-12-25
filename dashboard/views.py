@@ -7,11 +7,11 @@ AVATAR_CHOICES = {f"/static/images/avatars/avatar_{n}.png" for n in range(1, 16)
 
 @login_required(login_url='accounts:login')
 def dashboard_home(request):
-    enrollments = Enrollment.objects.filter(user=request.user, is_active=True).select_related('course')
+    enrollments = Enrollment.objects.filter(user=request.user, is_active=True).select_related('course__category', 'last_accessed_lesson')
     
     # Compute Stats
-    completed_courses = enrollments.filter(progress=100).count()
-    in_progress_courses = enrollments.filter(progress__lt=100)
+    completed = [enrollment for enrollment in enrollments if enrollment.progress == 100]
+    in_progress_courses = [enrollment for enrollment in enrollments if enrollment.progress < 100]
     
     # Continue Learning (Last accessed active course)
     continue_learning = enrollments.order_by('-last_accessed_at').first()
@@ -24,8 +24,8 @@ def dashboard_home(request):
         'live_classes': live_classes[:6],
         'enrollments': enrollments,
         'in_progress_courses': in_progress_courses,
-        'completed_courses_list': enrollments.filter(progress=100),
-        'completed_courses': completed_courses,
+        'completed_courses_list': completed,
+        'completed_courses': len(completed),
         'reviewed_course_ids': set(CourseReview.objects.filter(user=request.user).values_list('course_id', flat=True)),
         'continue_learning': continue_learning,
     })

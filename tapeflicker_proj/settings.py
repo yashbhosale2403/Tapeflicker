@@ -100,7 +100,10 @@ CHANNEL_LAYERS = {
 if os.environ.get("DATABASE_URL"):
     DATABASES = {
         'default': dj_database_url.config(
-            conn_max_age=0,  # Persistent connections are not safe under ASGI
+            # Opening a connection takes longer than most pages need. wsgi.py keeps it open
+            # between visits; under ASGI that is not safe, so there it stays 0.
+            conn_max_age=int(os.environ.get('DB_CONN_MAX_AGE', '0')),
+            conn_health_checks=True,
             ssl_require=True,
         )
     }
@@ -174,9 +177,16 @@ STORAGES = {
         ),
     },
     "staticfiles": {
-        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if DEBUG else "config.staticfiles.NamedByContentStorage"
+        ),
     },
 }
+
+# Files named by their content are kept by browsers for good (WhiteNoise does that by itself).
+# The rest, mostly videos, for an hour.
+WHITENOISE_MAX_AGE = 0 if DEBUG else 3600
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/6.0/ref/settings/#default-auto-field

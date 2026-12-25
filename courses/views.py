@@ -52,16 +52,22 @@ def _add_module_progress(modules, completed_lesson_ids):
         done = sum(lesson.id in completed_lesson_ids for lesson in lessons)
         module.done_percent = done * 100 // len(lessons) if lessons else 0
 
+def _published_lessons(modules):
+    """Every lesson of these modules in the order they are watched."""
+    lessons = [(module.order, lesson.order, lesson.id, lesson) for module in modules for lesson in module.lessons.all()]
+    return [row[-1] for row in sorted(lessons, key=lambda row: row[:3])]
+
 def course_detail(request, course_id):
-    course = get_object_or_404(Course, id=course_id, is_locked=False)
+    course = get_object_or_404(Course.objects.select_related('category'), id=course_id, is_locked=False)
     modules = course.modules.all().prefetch_related(
         Prefetch('lessons', queryset=Lesson.objects.filter(is_published=True).order_by('order'))
     )
     
     # Check if user is already enrolled
-    is_enrolled = False
+    enrollments = []
     if request.user.is_authenticated:
-        is_enrolled = Enrollment.objects.filter(user=request.user, course=course).exists()
+        enrollments = list(Enrollment.objects.filter(user=request.user, course=course))
+    is_enrolled = bool(enrollments)
     if is_enrolled:
         _add_module_progress(modules, _completed_lesson_ids(request.user))
 
@@ -72,12 +78,13 @@ def course_detail(request, course_id):
 
     # Live classes and recordings are only for students with active access
     live_classes, class_recordings = [], []
-    if is_enrolled and Enrollment.objects.filter(user=request.user, course=course, is_active=True).exists():
+    if any(enrollment.is_active for enrollment in enrollments):
         live_classes = LiveClass.for_students(course=course)
         class_recordings = course.live_classes.exclude(recording_url='').order_by('-starts_at')
         
-    first_published_lesson = Lesson.objects.filter(module__course=course, is_published=True).order_by('module__order', 'order', 'id').first()
-    first_preview_lesson = Lesson.objects.filter(module__course=course, is_published=True, is_preview=True).order_by('module__order', 'order', 'id').first()
+    lessons = _published_lessons(modules)
+    first_published_lesson = lessons[0] if lessons else None
+    first_preview_lesson = next((lesson for lesson in lessons if lesson.is_preview), None)
 
     reviews = course.reviews.filter(is_visible=True)
     review_stats = reviews.aggregate(average=Avg('rating'), total=Count('id'))
@@ -161,7 +168,7 @@ def join_live_class(request, class_id):
     return redirect('dashboard:home')
 
 def lesson_player(request, lesson_id):
-    lesson = get_object_or_404(Lesson, id=lesson_id, is_published=True)
+    lesson = get_object_or_404(Lesson.objects.select_related('module__course'), id=lesson_id, is_published=True)
     course = lesson.module.course
     
     # Verify enrollment
@@ -192,9 +199,7 @@ def lesson_player(request, lesson_id):
     else:
         user_progress = None
 
-    all_lessons = list(
-        Lesson.objects.filter(module__course=course, is_published=True).order_by('module__order', 'order', 'id')
-    )
+    all_lessons = _published_lessons(modules)
     current_index = next((idx for idx, item in enumerate(all_lessons) if item.id == lesson.id), None)
     next_lesson = all_lessons[current_index + 1] if current_index is not None and current_index + 1 < len(all_lessons) else None
     prev_lesson = all_lessons[current_index - 1] if current_index not in (None, 0) else None

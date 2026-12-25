@@ -78,6 +78,10 @@ Visit the application at `http://127.0.0.1:8000/`.
 
 ---
 
+### Tailwind class names
+The pages use ready-made files (`static/css/tailwind.site.css` and `tailwind.main.css`). After using a
+Tailwind class name for the first time, run `python tools/build_css.py`. A test reminds you.
+
 ## 🔒 Production Environment Variables
 
 Ensure the following variables are configured on your hosting provider (e.g., Render) in production:

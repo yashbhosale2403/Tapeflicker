@@ -5,8 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tapeflicker | Master the skills that build the future</title>
-<link rel="icon" type="image/png" href="{% static 'images/logo_icon.png' %}">
-<link rel="stylesheet" href="{% static 'css/style.css' %}?v=2.1">
+<link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
+{% include 'includes/fonts.html' %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}?v=2.2">
 <script src="{% static 'js/react.production.min.js' %}"></script>
 <script src="{% static 'js/react-dom.production.min.js' %}"></script>
 <script src="{% static 'js/support.js' %}"></script>
@@ -189,11 +190,11 @@ window.stopProp = function(e) {
   .tf-tag-FF3B30 { background-color: #FF3B30; }
   .tf-tag-0071E3 { background-color: #0071E3; }
   .tf-tag-34C759 { background-color: #34C759; }
-  .tf-gear-img-0 { background-image: url('/static/images/tapeflicker_tshirt.png'); }
-  .tf-gear-img-1 { background-image: url('/static/images/tapeflicker_bag.png'); }
-  .tf-gear-img-2 { background-image: url('/static/images/tapeflicker_stickers.png'); }
-  .tf-gear-img-3 { background-image: url('/static/images/tapeflicker_hoodie.png'); }
-  .tf-gear-img-4 { background-image: url('/static/images/tapeflicker_notebook.png'); }
+  .tf-gear-img-0 { background-image: url('{% endverbatim %}{% static 'images/gear/tshirt.webp' %}{% verbatim %}'); }
+  .tf-gear-img-1 { background-image: url('{% endverbatim %}{% static 'images/gear/bag.webp' %}{% verbatim %}'); }
+  .tf-gear-img-2 { background-image: url('{% endverbatim %}{% static 'images/gear/stickers.webp' %}{% verbatim %}'); }
+  .tf-gear-img-3 { background-image: url('{% endverbatim %}{% static 'images/gear/hoodie.webp' %}{% verbatim %}'); }
+  .tf-gear-img-4 { background-image: url('{% endverbatim %}{% static 'images/gear/notebook.webp' %}{% verbatim %}'); }
 </style>
 </helmet>
 
@@ -449,11 +450,11 @@ const EVENTS = REAL_EVENTS.length ? REAL_EVENTS : [
   { tag: "AMA", tagColor: "#34C759", title: "Career AMA with Security Analysts", desc: "Portfolios, interviews and the first 90 days on the job." },
 ].map(e => ({ ...e, date: "Date to be announced", seats: "Coming soon", btnLabel: "I'm interested", url: "/contact/?about=" + encodeURIComponent("I'm interested in: " + e.title) }));
 const GEAR = [
-  { name: "Cyber Tee", price: "₹2,499", shot: "Cyber Tee", image: "/static/images/tapeflicker_tshirt.png" },
-  { name: "Commuter Bag", price: "₹3,999", shot: "Commuter Bag", image: "/static/images/tapeflicker_bag.png" },
-  { name: "Sticker Pack", price: "₹699", shot: "Sticker Pack", image: "/static/images/tapeflicker_stickers.png" },
-  { name: "Terminal Hoodie", price: "₹4,499", shot: "Terminal Hoodie", image: "/static/images/tapeflicker_hoodie.png" },
-  { name: "Lab Notebook", price: "₹899", shot: "Lab Notebook", image: "/static/images/tapeflicker_notebook.png" },
+  { name: "Cyber Tee", price: "₹2,499", shot: "Cyber Tee", image: "{% endverbatim %}{% static 'images/gear/tshirt.webp' %}{% verbatim %}" },
+  { name: "Commuter Bag", price: "₹3,999", shot: "Commuter Bag", image: "{% endverbatim %}{% static 'images/gear/bag.webp' %}{% verbatim %}" },
+  { name: "Sticker Pack", price: "₹699", shot: "Sticker Pack", image: "{% endverbatim %}{% static 'images/gear/stickers.webp' %}{% verbatim %}" },
+  { name: "Terminal Hoodie", price: "₹4,499", shot: "Terminal Hoodie", image: "{% endverbatim %}{% static 'images/gear/hoodie.webp' %}{% verbatim %}" },
+  { name: "Lab Notebook", price: "₹899", shot: "Lab Notebook", image: "{% endverbatim %}{% static 'images/gear/notebook.webp' %}{% verbatim %}" },
 ];
 const QUOTES = [
   { text: "“It genuinely feels like a premium product. The content is even better than the interface — I got my first dev job after finishing the React path.”", name: "James Doe", role: "Frontend Engineer @ Stripe", initials: "JD" },
@@ -488,7 +489,7 @@ class Component extends DCLogic {
     };
 
     const logoImg = new Image();
-    logoImg.src = '/static/images/tapeflicker_brand_logo_transparent.png';
+    logoImg.src = '{% endverbatim %}{% static 'images/logo.webp' %}{% verbatim %}';
 
     const tempCanvas = document.createElement("canvas");
     const tempCtx = tempCanvas.getContext("2d");
@@ -567,6 +568,14 @@ class Component extends DCLogic {
       logoImg.onload = updateLogoTargets;
     }
 
+    // Once the logo has formed, the dots rest while they are off screen
+    let frames = 0, visible = true;
+    new IntersectionObserver(es => {
+      const was = visible;
+      visible = es[es.length - 1].isIntersecting;
+      if (visible && !was && frames < 0) { frames = 300; animate(); }
+    }).observe(cv);
+
     const animate = () => {
       if (this.pcv !== cv || !cv.isConnected) return;
       ctx.clearRect(0, 0, width, height);
@@ -607,6 +616,8 @@ class Component extends DCLogic {
         ctx.fill();
       });
 
+      if (logoDrawRect.loaded && frames >= 0) frames++;
+      if (!visible && frames > 300) { frames = -1; return; }
       this.praf = requestAnimationFrame(animate);
     };
 

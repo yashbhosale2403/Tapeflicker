@@ -12,5 +12,6 @@ import os
 from django.core.wsgi import get_wsgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'tapeflicker_proj.settings')
+os.environ.setdefault('DB_CONN_MAX_AGE', '300')  # Read in settings.py
 
 application = get_wsgi_application()

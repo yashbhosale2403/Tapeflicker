@@ -26,18 +26,20 @@ from .models import AuditLog, AffiliateRecord, SupportTicket
 
 @staff_member_required
 def dashboard(request):
-    total_courses = Course.objects.count()
-    total_students = User.objects.filter(is_staff=False, is_superuser=False).count()
-    total_enrollments = Enrollment.objects.count()
-    pending_enrollments = Enrollment.objects.filter(is_active=False).count()
-    recent_courses = Course.objects.order_by('-created_at')[:5]
+    course_counts = Course.objects.aggregate(
+        total=Count('id'), featured=Count('id', filter=Q(is_featured=True)), locked=Count('id', filter=Q(is_locked=True))
+    )
+    total_courses = course_counts['total']
+    recent_courses = Course.objects.select_related('category').order_by('-created_at')[:5]
     upcoming_events = Event.objects.filter(is_active=True, date__gte=timezone.now()).order_by('date')[:4]
-    featured_courses = Course.objects.filter(is_featured=True).count()
-    locked_courses = Course.objects.filter(is_locked=True).count()
+    featured_courses = course_counts['featured']
+    locked_courses = course_counts['locked']
     published_courses = max(0, total_courses - locked_courses)
 
     # Calculate actual revenue from active enrollments
-    enrollments = Enrollment.objects.all().select_related('course')
+    enrollments = list(Enrollment.objects.all().select_related('course'))
+    total_enrollments = len(enrollments)
+    pending_enrollments = sum(not e.is_active for e in enrollments)
     revenue = sum(e.course.current_price for e in enrollments if e.is_active)
 
     # Fetch recent logs and tickets
@@ -64,16 +66,22 @@ def dashboard(request):
         months_list.append((y, m))
 
     months_list.reverse()
+    month_ranges = [get_month_range(y, m) for y, m in months_list]
+
+    # All student counts in one trip to the database
+    student_counts = User.objects.filter(is_staff=False, is_superuser=False).aggregate(total=Count('id'), **{
+        f'month_{i}': Count('id', filter=Q(date_joined__gte=start, date_joined__lt=end))
+        for i, (start, end) in enumerate(month_ranges)
+    })
+    total_students = student_counts['total']
 
     chart_labels = []
     chart_revenue_data = []
     chart_students_data = []
 
-    for y, m in months_list:
-        start, end = get_month_range(y, m)
-        active_enrolls = Enrollment.objects.filter(is_active=True, enrolled_at__gte=start, enrolled_at__lt=end).select_related('course')
-        monthly_rev = sum(e.course.current_price for e in active_enrolls)
-        monthly_studs = User.objects.filter(is_staff=False, is_superuser=False, date_joined__gte=start, date_joined__lt=end).count()
+    for i, (start, end) in enumerate(month_ranges):
+        monthly_rev = sum(e.course.current_price for e in enrollments if e.is_active and start <= e.enrolled_at < end)
+        monthly_studs = student_counts[f'month_{i}']
         
         chart_labels.append(start.strftime("%b"))
         chart_revenue_data.append(float(monthly_rev))

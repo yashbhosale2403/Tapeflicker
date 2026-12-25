@@ -7,48 +7,10 @@
     <title>{% block title %}Tapeflicker | Next-gen Learning Ecosystem{% endblock %}</title>
     <meta name="description" content="Next-generation cybersecurity and tech learning ecosystem.">
     <!-- Favicon / Logo Icon -->
-    <link rel="icon" type="image/png" href="{% static 'images/logo_icon.png' %}">
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        primary: 'var(--bg-primary)', // Dynamic
-                        secondary: 'var(--bg-secondary)', // Dynamic
-                        elevated: 'var(--card-bg)', // Dynamic
-                        accent: {
-                            neon: '#0071E3',
-                            purple: '#6366F1',
-                            cyan: '#00B4FF',
-                            green: '#34C759'
-                        },
-                        muted: 'var(--text-muted)', // Dynamic
-                        'muted-text': 'var(--text-dim)', // Dynamic
-                        // Map manager colors for unified fallback support
-                        mainbg: 'var(--bg-primary)',
-                        mainpanel: 'var(--bg-secondary)',
-                        mainborder: 'var(--card-border)',
-                        mainaccent: '#0071E3',
-                        mainpurple: '#6366F1',
-                        mainemerald: '#34C759',
-                        maintext: 'var(--text-main)',
-                        mainmuted: 'var(--text-muted)',
-                        maindim: 'var(--text-dim)'
-                    },
-                    borderRadius: {
-                        'xl': '1rem',
-                        '2xl': '1.25rem',
-                        '3xl': '1.5rem',
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=2.1">
+    {% include 'includes/fonts.html' %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=2.2">
     <script>
         (function () {
             const root = document.documentElement;
@@ -92,6 +54,7 @@
     </script>
     {% block extra_head %}{% endblock %}
     {% include 'includes/mobile_css.html' %}
+    <link rel="stylesheet" href="{% static 'css/tailwind.site.css' %}?v=1">
 </head>
 <body class="{% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'home' %}dashboard-page {% endif %}{% block body_class %}{% endblock %} antialiased min-h-screen flex flex-col relative selection:bg-accent-neon selection:text-black">
 
