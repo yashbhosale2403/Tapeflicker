@@ -162,3 +162,35 @@ class ReviewTests(TestCase):
         page = self.client.get(self.detail)
         self.assertNotContains(page, 'rude words')
         self.assertContains(page, 'No reviews yet.')
+
+
+class UnenrollTests(TestCase):
+    def setUp(self):
+        self.course = Course.objects.get(slug='cloud-linux-devops')
+        self.user = User.objects.create_user('asha')
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.client.force_login(self.user)
+
+    def unenroll(self, **data):
+        self.client.post(reverse('dashboard:delete_enrollment', args=[self.enrollment.id]), data)
+        return not Enrollment.objects.filter(id=self.enrollment.id).exists()
+
+    def test_only_the_code_on_the_page_works(self):
+        self.assertFalse(self.unenroll(code=''))
+        page = self.client.get(reverse('dashboard:home'))
+        code = page.context['unenroll_code']
+        self.assertContains(page, f'{code[:3]} {code[3:]}')
+        self.assertFalse(self.unenroll(two_factor_code='1', expected_code='1'))
+        self.assertFalse(self.unenroll(code='000000'))
+        self.assertTrue(self.unenroll(code=code))
+        self.assertNotIn('unenroll_code', self.client.session)
+
+    def test_an_enrolment_staff_switched_off_cannot_be_removed(self):
+        code = self.client.get(reverse('dashboard:home')).context['unenroll_code']
+        Enrollment.objects.update(is_active=False)
+        self.assertFalse(self.unenroll(code=code))
+
+    def test_very_long_names_are_cut(self):
+        self.client.post(reverse('dashboard:settings'), {'first_name': 'x' * 500, 'last_name': 'y' * 500})
+        self.user.refresh_from_db()
+        self.assertEqual((len(self.user.first_name), len(self.user.last_name)), (150, 150))

@@ -25,6 +25,7 @@ Thumbs.db
 # Media files and user uploads
 /media/
 media/
+/private_files/
 
 # Python caching
 __pycache__/

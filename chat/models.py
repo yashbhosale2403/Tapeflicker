@@ -2,7 +2,9 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.core.validators import FileExtensionValidator
+from django.urls import reverse
 from courses.models import Course, Enrollment, UniqueUploadPath, FileSizeValidator, SAFE_DOC_EXTENSIONS
+from .storage import chat_file_storage
 
 
 
@@ -55,7 +57,8 @@ class ChatMessage(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='chat_messages')
     content = models.TextField(blank=True)
     attachment = models.FileField(
-        upload_to=UniqueUploadPath('chat_attachments/'), 
+        upload_to=UniqueUploadPath('chat_files/'),
+        storage=chat_file_storage,
         blank=True, 
         null=True,
         validators=[
@@ -75,6 +78,11 @@ class ChatMessage(models.Model):
 
     class Meta:
         ordering = ['created_at']
+
+    @property
+    def attachment_link(self):
+        """The page that checks who is asking before it opens the file."""
+        return reverse('chat:attachment', args=[self.pk]) if self.attachment else ''
 
     def __str__(self):
         return f"{self.user.username}: {self.content[:40]}"

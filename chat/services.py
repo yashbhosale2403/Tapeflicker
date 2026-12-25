@@ -1,4 +1,6 @@
 """Chat rules shared by the web page (plain requests) and the live socket."""
+import logging
+import os
 import re
 
 from django.db import models
@@ -6,6 +8,8 @@ from django.utils import timezone
 
 from .models import ChatMessage, ChatModerationLog, ChatParticipantState, ChatReaction, ChatReport
 from .utils import can_moderate_chat
+
+logger = logging.getLogger(__name__)
 
 MAX_LENGTH = 4000
 FLOOD_LIMIT = 8  # messages from one person in FLOOD_SECONDS
@@ -35,7 +39,7 @@ def serialize_message(msg):
         "username": msg.user.get_full_name() or msg.user.username,
         "avatar": msg.user.profile.get_avatar_url() if hasattr(msg.user, "profile") else "",
         "content": msg.content,
-        "attachment": msg.attachment.url if msg.attachment else "",
+        "attachment": msg.attachment_link,
         "attachment_name": msg.attachment_name,
         "created_at": msg.created_at.isoformat(),
         "updated_at": msg.updated_at.isoformat(),
@@ -98,6 +102,32 @@ def _find_own(room, user, message_id):
     return msg
 
 
+# How a real file of each kind begins. The name alone says nothing about what is inside.
+FILE_STARTS = {
+    '.png': (b'\x89PNG\r\n\x1a\n',),
+    '.jpg': (b'\xff\xd8\xff',),
+    '.jpeg': (b'\xff\xd8\xff',),
+    '.gif': (b'GIF87a', b'GIF89a'),
+    '.webp': (b'RIFF',),
+    '.pdf': (b'%PDF',),
+    '.zip': (b'PK\x03\x04', b'PK\x05\x06'),
+}
+MAX_FILE_MB = 12
+
+
+def check_file(uploaded):
+    ending = os.path.splitext(uploaded.name)[1].lower()
+    if ending not in FILE_STARTS:
+        raise ChatError("That file type isn't allowed. Use an image, PDF or ZIP.")
+    if uploaded.size > MAX_FILE_MB * 1024 * 1024:
+        raise ChatError(f"That file is too large. The limit is {MAX_FILE_MB} MB.")
+    uploaded.seek(0)
+    start = uploaded.read(12)
+    uploaded.seek(0)
+    if not start.startswith(FILE_STARTS[ending]) or (ending == '.webp' and start[8:] != b'WEBP'):
+        raise ChatError(f"That isn't a real {ending[1:].upper()} file. Use an image, PDF or ZIP.")
+
+
 def create_message(room, user, content, reply_to=None, attachment=None):
     check_can_post(room, user)
     content = _clean(content)
@@ -106,10 +136,16 @@ def create_message(room, user, content, reply_to=None, attachment=None):
     since = timezone.now() - timezone.timedelta(seconds=FLOOD_SECONDS)
     if room.messages.filter(user=user, created_at__gte=since).count() >= FLOOD_LIMIT:
         raise ChatError("You are sending messages too quickly. Please slow down.")
-    msg = ChatMessage.objects.create(
-        room=room, user=user, content=content, reply_to=_find(room, reply_to),
-        attachment=attachment, attachment_name=attachment.name[:255] if attachment else "",
-    )
+    msg = ChatMessage(room=room, user=user, content=content, reply_to=_find(room, reply_to))
+    if attachment:
+        check_file(attachment)
+        msg.attachment_name = attachment.name[:255]
+        try:
+            msg.attachment.save(attachment.name, attachment, save=False)
+        except Exception:
+            logger.exception("Could not store a chat file")
+            raise ChatError("Your file couldn't be sent. Please try again or use another file.")
+    msg.save()
     usernames = set(re.findall(r'@([A-Za-z0-9_.-]+)', content))
     if usernames:
         msg.mentions.add(*room.course.enrollments.filter(

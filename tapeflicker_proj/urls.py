@@ -32,13 +32,17 @@ urlpatterns = [
     path('hq/<path:extra>', RedirectView.as_view(url='/main/%(extra)s', permanent=True)),
 ]
 
+from django.http import Http404
 from django.views.static import serve
 from django.urls import re_path
 
+
+def media_file(request, path):
+    if 'chat_attachments' in path.lower():
+        raise Http404  # Chat files only open through chat:attachment, which checks who is asking
+    return serve(request, path, document_root=settings.MEDIA_ROOT)
+
+
+urlpatterns += [re_path(r'^media/(?P<path>.*)$', media_file)]
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-else:
-    urlpatterns += [
-        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
-    ]

@@ -436,3 +436,16 @@ class CourseListTests(TestCase):
 
     def test_unknown_track_offers_to_suggest_a_course(self):
         self.assertContains(self.page(category='empty'), 'Suggest a course')
+
+
+class OddProgressTests(TestCase):
+    def test_broken_data_is_refused_and_long_times_are_capped(self):
+        user = User.objects.create_user('asha')
+        lesson = Lesson.objects.filter(module__course__slug='cloud-linux-devops').first()
+        Enrollment.objects.create(user=user, course=lesson.module.course)
+        self.client.force_login(user)
+        send = lambda body: self.client.post(f'/courses/api/track-lesson/{lesson.id}/', body, content_type='application/json')
+        for body in ('nope', '[]', '5', '{"watched_seconds": "x"}', '{"watched_seconds": null}', '{"watched_seconds": Infinity}'):
+            self.assertEqual(send(body).status_code, 400, body)
+        self.assertEqual(send('{"watched_seconds": 99999999999999999999}').json()['watched_seconds'], 86400)
+        self.assertEqual(send('').status_code, 200)

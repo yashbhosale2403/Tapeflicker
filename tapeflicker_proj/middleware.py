@@ -1,33 +1,48 @@
 from django.conf import settings
 from django.shortcuts import render
 
+# The only outside places pages may load things from. Something new, such as another
+# script or video site, has to be added here or browsers will refuse it.
+CONTENT_SECURITY_POLICY = {
+    "default-src": "'self'",
+    # 'unsafe-inline' is needed by the onclick="" and <script> parts inside the pages
+    "script-src": (
+        "'self' 'unsafe-inline' https://www.gstatic.com/firebasejs/ https://apis.google.com"
+        " https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/"
+        " https://www.youtube.com/iframe_api https://www.youtube.com/s/player/"
+        " https://cdn.jsdelivr.net/npm/chart.js@4.6.4/"
+    ),
+    "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src": "'self' data: https://fonts.gstatic.com",
+    "img-src": "'self' data: blob: https:",
+    "media-src": "'self' blob: https://res.cloudinary.com",
+    "frame-src": (
+        "'self' https://www.youtube.com https://www.youtube-nocookie.com"
+        " https://tapeflicker-10701.firebaseapp.com https://accounts.google.com https://www.google.com/recaptcha/"
+    ),
+    "connect-src": "'self' https://*.googleapis.com https://www.gstatic.com/firebasejs/ https://www.google.com/recaptcha/",
+    "object-src": "'none'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+    "frame-ancestors": "'none'",
+}
+
+
+def content_security_policy(path):
+    rules = dict(CONTENT_SECURITY_POLICY)
+    if path == '/':
+        rules["script-src"] += " 'unsafe-eval'"  # static/js/support.js builds the home page with it
+    return "; ".join(f"{name} {places}" for name, places in rules.items())
+
+
 class ContentSecurityPolicyMiddleware:
-    """
-    Middleware that appends security headers to all outgoing responses.
-    Mitigates XSS, frame injection, data leakage, and unauthorized browser features.
-    """
+    """Adds the headers that tell browsers what a page may load and do."""
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         response = self.get_response(request)
-        
-        # Safe Content Security Policy (CSP)
-        # Allows self, Google assets (Identity/Auth/APIs/Fonts), YouTube embedded videos,
-        # WebSocket local/remote connections, inline scripts with unsafe-inline (required for specific layouts).
-        csp_rules = [
-            "default-src 'self' http: https:",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' http: https: https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://apis.google.com https://www.google-analytics.com",
-            "style-src 'self' 'unsafe-inline' http: https: https://fonts.googleapis.com https://cdnjs.cloudflare.com",
-            "img-src 'self' data: http: https: https://*.googleusercontent.com https://images.unsplash.com https://www.gstatic.com https://res.cloudinary.com",
-            "font-src 'self' data: http: https: https://fonts.gstatic.com",
-            "frame-src 'self' http: https: https://www.youtube.com https://www.youtube-nocookie.com",
-            "media-src 'self' data: blob: http: https: https://commondatastorage.googleapis.com https://assets.mixkit.co https://*.cloudinary.com",
-            "connect-src 'self' http: https: ws: wss: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
-            "object-src 'none'",
-            "base-uri 'self'"
-        ]
-        response["Content-Security-Policy"] = "; ".join(csp_rules)
+        response["Content-Security-Policy"] = content_security_policy(request.path)
         response["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
         

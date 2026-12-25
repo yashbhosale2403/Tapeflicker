@@ -1,5 +1,9 @@
 import json
+import os
+import subprocess
+import sys
 
+from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.core.cache import cache
 from django.template.loader import get_template
@@ -166,3 +170,29 @@ class EventsPageTests(TestCase):
         self.assertContains(self.client.get(reverse('core:event_detail', args=[link.id])), 'https://example.com/r')
         ended = self.client.get(reverse('core:event_detail', args=[self.event('D', -5).id]))
         self.assertNotContains(ended, 'Ask to join')
+
+
+class ProtectionTests(TestCase):
+    def rules(self, path):
+        header = self.client.get(path)['Content-Security-Policy']
+        return dict(rule.split(' ', 1) for rule in header.split('; '))
+
+    def test_scripts_only_come_from_the_places_we_use(self):
+        for path in ('/', '/courses/', '/accounts/login/'):
+            scripts = self.rules(path)['script-src'].split()
+            self.assertFalse({'http:', 'https:', '*', 'https://cdn.jsdelivr.net', 'https://unpkg.com'} & set(scripts))
+            self.assertEqual("'unsafe-eval'" in scripts, path == '/')
+            self.assertEqual(self.rules(path)['default-src'], "'self'")
+
+    def start(self, **env):
+        """Loads the settings the way a server would, with only these variables set."""
+        code = ('import dotenv; dotenv.load_dotenv = lambda: None; from tapeflicker_proj import settings as s;'
+                'print(s.DEBUG, s.ALLOWED_HOSTS)')
+        keep = {k: v for k, v in os.environ.items() if k in ('PATH', 'SYSTEMROOT', 'TEMP', 'HOME')}
+        return subprocess.run([sys.executable, '-c', code], cwd=settings.BASE_DIR, env=keep | env, capture_output=True, text=True)
+
+    def test_missing_settings_stop_the_site_instead_of_opening_it(self):
+        self.assertIn('DJANGO_SECRET_KEY is not set', self.start().stderr)
+        self.assertEqual(self.start(DJANGO_SECRET_KEY='x', RENDER_EXTERNAL_HOSTNAME='t.example').stdout.strip(),
+                         "False ['t.example', '127.0.0.1']")
+        self.assertEqual(self.start(DJANGO_DEBUG='True').stdout.strip(), "True ['*']")

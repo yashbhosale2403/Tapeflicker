@@ -248,7 +248,7 @@
           <a href="{% url 'dashboard:home' %}" class="tf-hdr-link">
             <span class="tf-nav-roll"><span class="tf-nav-roll-inner"><span class="tf-nav-roll-item">Profile</span><span class="tf-nav-roll-item">Profile</span></span></span>
           </a>
-          <a href="{% url 'accounts:logout' %}" class="tf-hdr-link">
+          <a href="{% url 'accounts:logout' %}" class="tf-hdr-link" data-signout="{{ csrf_token }}">
             <span class="tf-nav-roll"><span class="tf-nav-roll-inner"><span class="tf-nav-roll-item">Sign out</span><span class="tf-nav-roll-item">Sign out</span></span></span>
           </a>
       {% else %}
@@ -283,7 +283,7 @@
         <a href="{% url 'manager:dashboard' %}" class="tf-hdr-btn" style="text-align: center; padding: 10px;">Main Dashboard</a>
         {% endif %}
         <a href="{% url 'dashboard:home' %}" style="font-size: 15px; font-weight: 500; color: #1D1D1F; text-decoration: none; padding: 6px 0;">Profile</a>
-        <a href="{% url 'accounts:logout' %}" style="font-size: 14px; color: #FF3B30; text-decoration: none; padding: 6px 0;">Sign out</a>
+        <a href="{% url 'accounts:logout' %}" data-signout="{{ csrf_token }}" style="font-size: 14px; color: #FF3B30; text-decoration: none; padding: 6px 0;">Sign out</a>
     {% else %}
         <a href="{% url 'accounts:login' %}" style="font-size: 15px; font-weight: 500; color: #1D1D1F; text-decoration: none; padding: 6px 0;">Sign in</a>
         <a href="{% url 'accounts:signup' %}" class="tf-hdr-btn" style="text-align: center; padding: 10px;">Get started</a>
@@ -354,6 +354,23 @@
           window.toggleTheme();
         }
       }
+    });
+
+    // Sign out: the link sends a form, because a plain link must not sign anyone out
+    document.addEventListener('click', function(e) {
+      var link = e.target.closest('a[data-signout]');
+      if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      var form = document.createElement('form');
+      form.method = 'POST';
+      form.action = link.href;
+      var token = document.createElement('input');
+      token.type = 'hidden';
+      token.name = 'csrfmiddlewaretoken';
+      token.value = link.getAttribute('data-signout');
+      form.appendChild(token);
+      document.body.appendChild(form);
+      form.submit();
     });
 
     // Mobile menu: listen on the document, because the home page redraws the bar after it loads

@@ -26,7 +26,7 @@ services:
       - key: DJANGO_SUPERUSER_PASSWORD
         generateValue: true
       - key: DJANGO_SUPERUSER_EMAIL
-        value: admin@tapeflicker.com
+        sync: false
 
 databases:
   - name: tapeflicker_db

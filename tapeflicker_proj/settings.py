@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import os
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 import dj_database_url
 
@@ -24,12 +25,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-u+arv07d6pg!=^e+8q*ea#2et+7+1dxki6)nt!npo94p6$9@7-")
+# Without any settings the site runs in its safe, live form. Your own computer turns
+# debug mode on in the .env file (copy .env.example to make one).
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "true"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or ("only-for-debug-mode-on-your-own-computer" if DEBUG else "")
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY is not set. On your own computer, copy .env.example to .env. "
+        "On Render, add it under Environment."
+    )
 
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "*").split(",")
+# RENDER_EXTERNAL_HOSTNAME is the site's own address, set by Render
+ALLOWED_HOSTS = [host.strip() for host in os.environ.get("ALLOWED_HOSTS", "").split(",") if host.strip()] or (
+    ["*"] if DEBUG else [os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "localhost", "127.0.0.1"])
 
 
 # Application definition
@@ -90,6 +99,15 @@ ASGI_APPLICATION = 'tapeflicker_proj.asgi.application'
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels.layers.InMemoryChannelLayer",
+    }
+}
+
+
+# Holds the counts behind the sign-in limits. The usual 300 entries could be flooded out.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 20000},
     }
 }
 
@@ -162,6 +180,8 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+# Chat files, when Cloudinary isn't used. No address on the site leads here.
+PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_files'
 
 CLOUDINARY_CLOUD_NAME = os.environ.get('CLOUDINARY_CLOUD_NAME', '')
 CLOUDINARY_API_KEY = os.environ.get('CLOUDINARY_API_KEY')

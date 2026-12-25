@@ -1,3 +1,6 @@
+import secrets
+
+from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
@@ -20,7 +23,13 @@ def dashboard_home(request):
         course__enrollments__user=request.user, course__enrollments__is_active=True
     )
 
+    # Typed in to confirm unenrolling, so it can't happen by a slip or from another site
+    unenroll_code = request.session.get('unenroll_code')
+    if not unenroll_code:
+        unenroll_code = request.session['unenroll_code'] = str(secrets.randbelow(900000) + 100000)
+
     return render(request, 'dashboard/index.html', {
+        'unenroll_code': unenroll_code,
         'live_classes': live_classes[:6],
         'enrollments': enrollments,
         'in_progress_courses': in_progress_courses,
@@ -65,8 +74,8 @@ def settings_view(request):
         avatar_url = request.POST.get('avatar_url')
         
         user = request.user
-        if first_name: user.first_name = first_name
-        if last_name: user.last_name = last_name
+        if first_name: user.first_name = first_name[:150]
+        if last_name: user.last_name = last_name[:150]
         user.save()
         
         # Accounts made from the command line have no profile, so no avatar to change.
@@ -87,20 +96,18 @@ def empty_state_view(request, title):
 @login_required(login_url='accounts:login')
 def delete_enrollment(request, enrollment_id):
     if request.method == 'POST':
-        two_factor_code = request.POST.get('two_factor_code', '').strip()
-        expected_code = request.POST.get('expected_code', '').strip()
-        
-        if not two_factor_code or two_factor_code != expected_code:
-            from django.contrib import messages
-            messages.error(request, "2FA Security Verification Failed: Invalid 2FA code provided.")
+        # One staff switched off isn't theirs to remove, or they could simply enrol again
+        enrollment = get_object_or_404(Enrollment, id=enrollment_id, user=request.user, is_active=True)
+        code = request.session.get('unenroll_code')
+        if not code or request.POST.get('code', '').strip() != code:
+            messages.error(request, "That confirmation code didn't match, so nothing was changed. Please try again.")
             return redirect('dashboard:home')
+        del request.session['unenroll_code']
 
-        enrollment = get_object_or_404(Enrollment, id=enrollment_id, user=request.user)
         course_title = enrollment.course.title
         UserLessonProgress.objects.filter(user=request.user, lesson__module__course=enrollment.course).delete()
         enrollment.delete()
         
-        from django.contrib import messages
-        messages.success(request, f"2FA Verified: Successfully unenrolled from '{course_title}'.")
+        messages.success(request, f"You have unenrolled from '{course_title}'.")
     return redirect('dashboard:home')
 

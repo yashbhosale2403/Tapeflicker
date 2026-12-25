@@ -3,18 +3,15 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.db.models import Q
-from django.http import Http404, JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from courses.models import Course, Enrollment
 from . import services
 from .models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReport
 from .utils import can_moderate_chat
-import os
 
 
-ALLOWED_UPLOAD_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf', '.zip'}
-MAX_UPLOAD_BYTES = 12 * 1024 * 1024
 PAGE_SIZE = 150
 ONLINE_MINUTES = 5
 
@@ -136,14 +133,8 @@ def send_message(request, course_id):
     room = _open_room(request, course_id)
     if not room:
         return _forbidden()
-    uploaded = request.FILES.get("file")
-    if uploaded:
-        if os.path.splitext(uploaded.name)[1].lower() not in ALLOWED_UPLOAD_EXTENSIONS:
-            return JsonResponse({"status": "error", "message": "That file type isn't allowed. Use an image, PDF or ZIP."}, status=400)
-        if uploaded.size > MAX_UPLOAD_BYTES:
-            return JsonResponse({"status": "error", "message": "That file is too large. The limit is 12 MB."}, status=400)
     return _message_reply(services.create_message, room, request.user, request.POST.get("content"),
-                          reply_to=request.POST.get("reply_to"), attachment=uploaded)
+                          reply_to=request.POST.get("reply_to"), attachment=request.FILES.get("file"))
 
 
 @require_POST
@@ -158,6 +149,24 @@ def change_message(request, course_id, message_id, action):
     if action == "react":
         return _message_reply(services.react, room, request.user, message_id, request.POST.get("emoji"))
     raise Http404
+
+
+@login_required(login_url='accounts:login')
+@require_GET
+@never_cache
+def attachment(request, message_id):
+    """Opens a chat file, for people who can use that chat."""
+    msg = get_object_or_404(ChatMessage.objects.select_related("room__course"), id=message_id, is_deleted=False)
+    if not msg.attachment or not msg.room.can_access(request.user):
+        raise Http404
+    try:
+        path = msg.attachment.path
+    except NotImplementedError:  # Kept on Cloudinary: go to a link that soon stops working
+        return redirect(msg.attachment.url)
+    try:
+        return FileResponse(open(path, "rb"), filename=msg.attachment_name)
+    except FileNotFoundError:
+        raise Http404
 
 
 @login_required(login_url='accounts:login')

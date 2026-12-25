@@ -1,12 +1,16 @@
+import time
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from asgiref.sync import async_to_sync
 from channels.testing import WebsocketCommunicator
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from courses.models import Category, Course, Enrollment
@@ -192,7 +196,7 @@ class ChatPageTests(TestCase):
         self.assertIn('closed', closed())
 
     def test_deleting_a_message_removes_its_file(self):
-        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+        with TemporaryDirectory() as folder, self.settings(PRIVATE_MEDIA_ROOT=folder):
             sent = self.send(self.sam, file=SimpleUploadedFile('a.pdf', b'%PDF')).json()['message']
             msg = ChatMessage.objects.get()
             storage, name = msg.attachment.storage, msg.attachment.name
@@ -226,3 +230,96 @@ class ChatPageTests(TestCase):
         shown = [m['content'] for m in response.context['chat_data']['messages']]
         self.assertEqual((len(shown), shown[0], shown[-1]), (150, 'm4', 'm153'))
         self.assertNotContains(response, 'Channels')
+
+
+class ChatFileTests(TestCase):
+    PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 20
+
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        settings_ = override_settings(PRIVATE_MEDIA_ROOT=folder.name + '/private', MEDIA_ROOT=folder.name + '/media')
+        settings_.enable()
+        self.addCleanup(settings_.disable)
+        category = Category.objects.create(name='Test', slug='test')
+        self.course = Course.objects.create(title='Test', slug='test', category=category, instructor='T', price=0, is_free=True)
+        self.room = CourseChatRoom.objects.create(course=self.course)
+        self.sam, self.eve = self.person('sam', enrolled=True), self.person('eve')
+
+    def person(self, name, enrolled=False, **extra):
+        client = Client()
+        client.user = User.objects.create_user(name, **extra)
+        client.force_login(client.user)
+        if enrolled:
+            Enrollment.objects.create(user=client.user, course=self.course)
+        return client
+
+    def send(self, name, data):
+        return self.sam.post(f'/chat/course/{self.course.id}/send/', {'file': SimpleUploadedFile(name, data)})
+
+    def test_only_real_files_are_accepted(self):
+        good = {'a.png': self.PNG, 'a.JPG': b'\xff\xd8\xff\xe0', 'a.gif': b'GIF89a', 'a.webp': b'RIFF0000WEBPVP8',
+                'a.pdf': b'%PDF-1.7', 'a.zip': b'PK\x03\x04'}
+        for name, data in good.items():
+            self.assertEqual(self.send(name, data).status_code, 200, name)
+            ChatMessage.objects.all().delete()  # Stay under the limit on messages
+        bad = {'a.pdf': b'MZ\x90\x00', 'a.png': b'<html><script>', 'a.webp': b'RIFF0000WAVE', 'a.zip': b'MZ', 'a.exe': b'MZ',
+               'a.svg': b'<svg/>', 'a.html': b'<p>', 'noending': self.PNG}
+        for name, data in bad.items():
+            self.assertEqual(self.send(name, data).status_code, 400, name)
+        self.assertFalse(ChatMessage.objects.exists())
+
+    def test_only_people_in_the_chat_can_open_a_file(self):
+        link = self.send('notes.png', self.PNG).json()['message']['attachment']
+        response = self.sam.get(link)
+        self.assertEqual(b''.join(response.streaming_content), self.PNG)
+        self.assertIn('notes.png', response['Content-Disposition'])
+        for_staff = self.person('boss', is_staff=True).get(link)
+        self.assertEqual(for_staff.status_code, 200)
+        for_staff.close()
+        self.assertEqual(self.eve.get(link).status_code, 404)
+        self.assertRedirects(Client().get(link), f'/accounts/login/?next={link}')
+        self.assertEqual(Client().get('/media/' + ChatMessage.objects.get().attachment.name).status_code, 404)
+        ChatParticipantState.objects.create(room=self.room, user=self.sam.user, is_banned=True)
+        self.assertEqual(self.sam.get(link).status_code, 404)
+
+    def test_old_files_open_for_the_chat_but_not_from_their_old_address(self):
+        old = FileSystemStorage(settings.MEDIA_ROOT).save('chat_attachments/old.png', ContentFile(self.PNG))
+        msg = ChatMessage.objects.create(room=self.room, user=self.sam.user, attachment=old)
+        self.assertEqual(b''.join(self.sam.get(msg.attachment_link).streaming_content), self.PNG)
+        for address in (old, 'x/../' + old, '/' + old):
+            self.assertEqual(self.sam.get('/media/' + address).status_code, 404)
+
+    def test_a_missing_file_does_not_crash(self):
+        msg = ChatMessage.objects.create(room=self.room, user=self.sam.user, attachment='chat_files/gone.png')
+        self.assertEqual(self.sam.get(msg.attachment_link).status_code, 404)
+
+    @override_settings(CLOUDINARY_CLOUD_NAME='cloud', CLOUDINARY_API_KEY='key', CLOUDINARY_API_SECRET='secret')
+    def test_cloudinary_keeps_files_private(self):
+        import cloudinary
+        from config import storage as files
+        before = dict(cloudinary.config().__dict__)
+        self.addCleanup(lambda: (cloudinary.config().__dict__.clear(), cloudinary.config().__dict__.update(before)))
+        with patch.object(files, '_cloudinary_configured', False), \
+                patch.object(files.cloudinary.uploader, 'upload') as upload, \
+                patch.object(files.cloudinary.uploader, 'destroy') as destroy:
+            storage = files.PrivateCloudinaryStorage()
+            for name, public_id, kind in (('chat_files/a.jpeg', 'chat_files/a', 'image'), ('chat_files/b.zip', 'chat_files/b.zip', 'raw')):
+                self.assertEqual(storage.save(name, ContentFile(b'x')), name)
+                self.assertEqual(upload.call_args.kwargs['type'], 'authenticated')
+                self.assertEqual((upload.call_args.kwargs['public_id'], upload.call_args.kwargs['resource_type']), (public_id, kind))
+                link = urlsplit(storage.url(name))
+                query = parse_qs(link.query)
+                self.assertEqual(link.path, f'/v1_1/cloud/{kind}/download')
+                self.assertEqual((query['public_id'], query['type']), ([public_id], ['authenticated']))
+                self.assertIn('signature', query)
+                self.assertLessEqual(int(query['expires_at'][0]), time.time() + 300)
+                storage.delete(name)
+                destroy.assert_called_with(public_id, resource_type=kind, type='authenticated')
+            with patch.object(ChatMessage._meta.get_field('attachment'), 'storage', storage):
+                msg = ChatMessage.objects.create(room=self.room, user=self.sam.user, attachment='chat_files/a.jpeg')
+                self.assertTrue(self.sam.get(msg.attachment_link)['Location'].startswith('https://api.cloudinary.com/'))
+                self.assertEqual(self.eve.get(msg.attachment_link).status_code, 404)
+                upload.side_effect = RuntimeError('refused')
+                with self.assertLogs('chat.services', 'ERROR'):
+                    self.assertEqual(self.send('a.png', self.PNG).status_code, 400)

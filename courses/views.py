@@ -285,8 +285,11 @@ def track_lesson_progress(request, lesson_id):
     if not _can_access_lesson(request.user, lesson):
         return JsonResponse({'status': 'forbidden'}, status=403)
 
-    payload = json.loads(request.body or '{}')
-    watched_seconds = max(0, int(payload.get('watched_seconds', 0)))
+    try:
+        payload = json.loads(request.body or '{}')
+        watched_seconds = min(max(0, int(payload.get('watched_seconds', 0))), 24 * 60 * 60)
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        return JsonResponse({'status': 'error', 'message': 'That progress could not be read.'}, status=400)
     mark_completed = bool(payload.get('completed', False))
 
     progress, _ = UserLessonProgress.objects.get_or_create(user=request.user, lesson=lesson)

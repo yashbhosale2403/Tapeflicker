@@ -1,5 +1,6 @@
 import os
 import logging
+import time
 import urllib.request
 import cloudinary
 import cloudinary.uploader
@@ -8,6 +9,8 @@ import cloudinary.utils
 from django.core.files.storage import Storage
 from django.utils.deconstruct import deconstructible
 from django.core.files.base import ContentFile
+
+from chat.storage import is_old
 
 logger = logging.getLogger(__name__)
 
@@ -127,3 +130,52 @@ class CloudinaryMediaStorage(Storage):
             cloudinary.uploader.destroy(public_id, resource_type="image")
         except Exception as e:
             logger.error(f"CloudinaryMediaStorage: Delete FAILED for '{public_id}': {e}", exc_info=True)
+
+
+@deconstructible
+class PrivateCloudinaryStorage(CloudinaryMediaStorage):
+    """
+    Chat files on Cloudinary. They have no public address: url() makes a signed link
+    that works for a few minutes, so only hand it to someone who may see the file.
+    """
+    TYPE = 'authenticated'
+    LINK_SECONDS = 300
+
+    def _target(self, name):
+        """The file's public_id, format and resource type. Cloudinary keeps ZIP files as 'raw', named with their ending."""
+        clean = self._clean_name(name)
+        root, ext = os.path.splitext(clean)
+        if ext == '.zip':
+            return clean, '', 'raw'
+        return root, 'jpg' if ext == '.jpeg' else ext[1:], 'image'
+
+    def _save(self, name, content):
+        clean_name = self._clean_name(name)
+        public_id, _, resource_type = self._target(clean_name)
+        content.seek(0)
+        cloudinary.uploader.upload(
+            content, public_id=public_id, resource_type=resource_type, type=self.TYPE,
+            unique_filename=False, overwrite=False,
+        )
+        return clean_name
+
+    def exists(self, name):
+        return False  # Every chat file gets its own random name
+
+    def url(self, name):
+        if is_old(name):
+            return super().url(name)
+        public_id, file_format, resource_type = self._target(name)
+        return cloudinary.utils.private_download_url(
+            public_id, file_format, resource_type=resource_type, type=self.TYPE,
+            expires_at=int(time.time()) + self.LINK_SECONDS,
+        )
+
+    def delete(self, name):
+        if is_old(name):
+            return super().delete(name)
+        public_id, _, resource_type = self._target(name)
+        try:
+            cloudinary.uploader.destroy(public_id, resource_type=resource_type, type=self.TYPE)
+        except Exception:
+            logger.exception("PrivateCloudinaryStorage: could not delete '%s'", public_id)
