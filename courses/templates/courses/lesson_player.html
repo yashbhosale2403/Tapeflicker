@@ -5,6 +5,22 @@
 
 {% block content %}
 <style>
+  .lp-notes { max-width: 72ch; font-size: 14px; line-height: 1.6; color: #515154; overflow-wrap: anywhere; }
+  .lp-notes > :first-child { margin-top: 0; }
+  .lp-notes > :last-child { margin-bottom: 0; }
+  .lp-notes h3 { margin: 26px 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #1D1D1F; }
+  .lp-notes p { margin: 0 0 8px; color: inherit; }
+  .lp-notes strong { font-weight: 600; color: #1D1D1F; }
+  .lp-notes ul, .lp-notes ol { margin: 0 0 10px; padding-left: 22px; }
+  .lp-notes ul { list-style: disc; }
+  .lp-notes ol { list-style: decimal; }
+  .lp-notes li { margin: 0 0 5px; padding-left: 2px; }
+  .lp-notes li::marker { color: #86868B; }
+  .lp-notes pre { margin: 6px 0 14px; padding: 12px 14px; overflow-x: auto; border: 1px solid rgba(0,0,0,.08); border-radius: 10px; background: #ffffff; }
+  .lp-notes code { font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; font-size: 12.5px; line-height: 1.65; color: #1D1D1F; white-space: pre; overflow-wrap: normal; }
+  html[data-theme="dark"] .lp-notes, html[data-theme="dark"] .lp-notes p { color: #C7C7CC; }
+  html[data-theme="dark"] .lp-notes strong, html[data-theme="dark"] .lp-notes code { color: #F5F5F7; }
+  html[data-theme="dark"] .lp-notes pre { border-color: rgba(255,255,255,.12); background: #111114; }
   .lp-card {
     border-radius: 18px;
     background: #ffffff;
@@ -196,7 +212,7 @@
                         <!-- Notes Section -->
                         <div style="background: #F9F9FB; border: 1px solid rgba(0,0,0,.06); border-radius: 14px; padding: 20px; margin-top: 20px;">
                             <h2 style="font-size: 16px; font-weight: 600; color: #1D1D1F; margin: 0 0 10px;">Notes</h2>
-                            <p style="font-size: 14px; color: #6E6E73; line-height: 1.55; white-space: pre-line; margin: 0;">{{ lesson.notes|default:"No notes for this lesson yet." }}</p>
+                            <div class="lp-notes">{% if lesson.notes %}{{ lesson.notes_html }}{% else %}<p>No notes for this lesson yet.</p>{% endif %}</div>
                         </div>
 
                         <!-- Bottom Navigation Buttons -->

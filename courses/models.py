@@ -17,6 +17,8 @@ import re
 import uuid
 import os
 
+from .notes import notes_html
+
 User = get_user_model()
 logger = logging.getLogger(__name__)
 
@@ -206,6 +208,10 @@ class Lesson(models.Model):
         except:
             return 0
         return 0
+
+    @property
+    def notes_html(self):
+        return notes_html(self.notes)
 
     @property
     def hosted_video_url(self):

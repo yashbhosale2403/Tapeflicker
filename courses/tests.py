@@ -1,13 +1,16 @@
+import html
+import re
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.core.cache import cache
 from django.contrib.staticfiles import finders
 from django.core.exceptions import ValidationError
-from django.test import TestCase, Client
+from django.test import SimpleTestCase, TestCase, Client
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from .models import Course, Category, Module, Lesson, Enrollment, LiveClass, CourseReview
+from .notes import notes_html
 
 User = get_user_model()
 
@@ -290,6 +293,71 @@ class CloudLinuxDevOpsCourseTests(TestCase):
         self.assertContains(self.client.get(reverse('courses:list')), cover)
         self.assertContains(self.client.get(detail), self.lessons[-1].title)
         self.assertContains(self.client.get(reverse('core:home')), f'"url": "{detail}"')
+
+
+class CybersecurityCourseTests(TestCase):
+    """The course is added by migration 0015."""
+
+    def setUp(self):
+        self.course = Course.objects.get(slug='cybersecurity')
+        self.lessons = list(Lesson.objects.filter(module__course=self.course).order_by('module__order', 'order'))
+
+    def test_syllabus(self):
+        self.assertTrue(self.course.is_free)
+        self.assertEqual(self.course.category.name, 'Cybersecurity')
+        self.assertEqual(self.course.modules.count(), 6)
+        self.assertEqual(len(self.lessons), 21)
+        for lesson in self.lessons:
+            with self.subTest(lesson.title):
+                self.assertGreater(len(lesson.notes.split()), 300)
+                self.assertRegex(lesson.duration, r'^0[12]:[0-5]\d$')
+                lesson.full_clean()  # also checks that the video file exists
+                self.assertIsNotNone(finders.find(lesson.hosted_video.replace('.mp4', '.jpg')))
+
+    def test_every_lesson_shows_its_video_and_all_its_notes(self):
+        for lesson in self.lessons:
+            with self.subTest(lesson.title):
+                response = self.client.get(reverse('courses:lesson_player', args=[lesson.id]))
+                self.assertContains(response, f'src="/static/{lesson.hosted_video}"')
+                page = re.sub(r'\W', '', html.unescape(re.sub(r'<[^>]+>', '', response.content.decode())))
+                for line in lesson.notes.splitlines():
+                    line = re.sub(r'^\d+\. ', '', line)
+                    self.assertIn(re.sub(r'\W', '', line), page)
+
+    def test_course_can_be_found(self):
+        self.assertTrue(self.course.cover_url.endswith('/cybersecurity.webp'))
+        self.assertContains(self.client.get(reverse('courses:list')), self.course.cover_url)
+        detail = reverse('courses:detail', args=[self.course.id])
+        self.assertContains(self.client.get(detail), self.lessons[-1].title)
+        self.assertContains(self.client.get(reverse('core:home')), f'"url": "{detail}"')
+
+
+class LessonNotesTests(SimpleTestCase):
+    def test_headings_lists_and_text(self):
+        self.assertEqual(
+            notes_html('KEY IDEAS (SHORT)\n- Risk: how bad.\n- Plain\nMore text here, friend.\n\nSTEPS\n1. One\n2. Two'),
+            '<h3>KEY IDEAS (SHORT)</h3><ul><li><strong>Risk:</strong> how bad.</li><li>Plain</li></ul>'
+            '<p>More text here, friend.</p><h3>STEPS</h3><ol start="1"><li>One</li><li>Two</li></ol>')
+
+    def test_code_keeps_its_shape(self):
+        for notes, code in (
+            ('Run this.\n    if a:\n        b()', 'if a:\n    b()'),
+            ('COMMANDS\nls -l   list\npwd', 'ls -l   list\npwd'),
+            ('DOCKERFILE\nFROM python\nCOPY . .', 'FROM python\nCOPY . .'),
+            ('test.yml\njobs:\n  test:\n    steps:', 'test.yml\njobs:\n  test:\n    steps:'),
+        ):
+            with self.subTest(notes):
+                self.assertIn(f'<code>{code}</code>', notes_html(notes))
+
+    def test_html_in_notes_is_shown_not_run(self):
+        bad = '<script>alert(1)</script>'
+        for notes in (bad, f'- {bad}', f'- {bad}: x', f'1. {bad}', f'    {bad}', f'A{bad.upper()}'):
+            with self.subTest(notes):
+                self.assertNotIn('<script', notes_html(notes).lower())
+
+    def test_empty_notes(self):
+        self.assertEqual(notes_html(''), '')
+        self.assertEqual(notes_html(' \n\n '), '')
 
 
 class EnrollFlowTests(TestCase):
