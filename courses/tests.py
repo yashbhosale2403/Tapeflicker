@@ -305,14 +305,16 @@ class CybersecurityCourseTests(TestCase):
     def test_syllabus(self):
         self.assertTrue(self.course.is_free)
         self.assertEqual(self.course.category.name, 'Cybersecurity')
-        self.assertEqual(self.course.modules.count(), 6)
-        self.assertEqual(len(self.lessons), 21)
+        self.assertEqual(self.course.modules.count(), 10)
+        self.assertEqual(len(self.lessons), 58)
         for lesson in self.lessons:
             with self.subTest(lesson.title):
                 self.assertGreater(len(lesson.notes.split()), 300)
-                self.assertRegex(lesson.duration, r'^0[12]:[0-5]\d$')
+                self.assertRegex(lesson.duration, r'^0[3-6]:[0-5]\d$')
                 lesson.full_clean()  # also checks that the video file exists
                 self.assertIsNotNone(finders.find(lesson.hosted_video.replace('.mp4', '.jpg')))
+        minutes = sum(lesson.get_duration_in_minutes() for lesson in self.lessons)
+        self.assertGreaterEqual(minutes, 4 * 60)  # the title promises four hours
 
     def test_every_lesson_shows_its_video_and_all_its_notes(self):
         for lesson in self.lessons:
