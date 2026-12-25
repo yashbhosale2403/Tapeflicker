@@ -1,11 +1,9 @@
 import json
-import re
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 from django.utils import timezone
-from django.db import models
-from .models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReaction, ChatReport, ChatModerationLog
-from .utils import can_moderate_chat
+from . import services
+from .models import CourseChatRoom, ChatParticipantState
 
 
 class CourseChatConsumer(AsyncWebsocketConsumer):
@@ -134,80 +132,34 @@ class CourseChatConsumer(AsyncWebsocketConsumer):
         state.last_read_at = timezone.now()
         state.save(update_fields=["last_read_at", "updated_at"])
 
+    # Someone who may not do this gets None back, and nothing is sent out.
     @database_sync_to_async
     def create_message(self, payload):
-        self.room.refresh_from_db()  # Staff may have closed it since this person connected
-        state, _ = ChatParticipantState.objects.get_or_create(room=self.room, user=self.user)
-        if state.is_banned or state.is_muted or not self.room.is_open:
+        try:
+            msg = services.create_message(self.room, self.user, payload.get("content"), payload.get("reply_to"))
+        except services.ChatError:
             return None
-        content = (payload.get("content") or "").strip()
-        if not content:
-            return None
-        reply_to_id = payload.get("reply_to")
-        reply_to = ChatMessage.objects.filter(id=reply_to_id, room=self.room).first() if reply_to_id else None
-        msg = ChatMessage.objects.create(room=self.room, user=self.user, content=content, reply_to=reply_to)
-        usernames = set(re.findall(r'@([A-Za-z0-9_.-]+)', content))
-        if usernames:
-            mentioned_users = list(self.room.course.enrollments.filter(user__username__in=usernames).values_list('user_id', flat=True))
-            if mentioned_users:
-                msg.mentions.add(*mentioned_users)
-        ChatParticipantState.objects.filter(room=self.room).exclude(user=self.user).update(unread_count=models.F('unread_count') + 1)
-        return self.serialize_message(msg)
+        return services.serialize_message(msg)
 
     @database_sync_to_async
     def edit_message(self, payload):
-        msg = ChatMessage.objects.filter(id=payload.get("message_id"), room=self.room, is_deleted=False).first()
-        if not msg:
+        try:
+            msg = services.edit_message(self.room, self.user, payload.get("message_id"), payload.get("content"))
+        except services.ChatError:
             return None
-        if msg.user_id != self.user.id and not can_moderate_chat(self.user):
-            return None
-        msg.content = (payload.get("content") or "").strip()
-        msg.is_edited = True
-        msg.save(update_fields=["content", "is_edited", "updated_at"])
-        return self.serialize_message(msg)
+        return services.serialize_message(msg)
 
     @database_sync_to_async
     def delete_message(self, payload):
-        msg = ChatMessage.objects.filter(id=payload.get("message_id"), room=self.room, is_deleted=False).first()
-        if not msg:
+        try:
+            return services.delete_message(self.room, self.user, payload.get("message_id")).id
+        except services.ChatError:
             return None
-        if msg.user_id != self.user.id and not can_moderate_chat(self.user):
-            return None
-        msg.is_deleted = True
-        msg.content = ""
-        msg.save(update_fields=["is_deleted", "content", "updated_at"])
-        return msg.id
 
     @database_sync_to_async
     def react(self, payload):
-        message_id = payload.get("message_id")
-        emoji = (payload.get("emoji") or "").strip()
-        msg = ChatMessage.objects.filter(id=message_id, room=self.room, is_deleted=False).first()
-        if not msg or not emoji:
+        try:
+            msg = services.react(self.room, self.user, payload.get("message_id"), payload.get("emoji"))
+        except services.ChatError:
             return None
-        obj, created = ChatReaction.objects.get_or_create(message=msg, user=self.user, emoji=emoji)
-        if not created:
-            obj.delete()
-        reactions = list(
-            ChatReaction.objects.filter(message=msg).values("emoji").order_by("emoji")
-        )
-        aggregated = {}
-        for item in reactions:
-            aggregated[item["emoji"]] = aggregated.get(item["emoji"], 0) + 1
-        return {"message_id": msg.id, "reactions": aggregated}
-
-    def serialize_message(self, msg):
-        return {
-            "id": msg.id,
-            "user_id": msg.user_id,
-            "username": msg.user.get_full_name() or msg.user.username,
-            "avatar": msg.user.profile.get_avatar_url() if hasattr(msg.user, "profile") else "",
-            "content": msg.content,
-            "created_at": msg.created_at.isoformat(),
-            "updated_at": msg.updated_at.isoformat(),
-            "is_edited": msg.is_edited,
-            "is_deleted": msg.is_deleted,
-            "reply_to": msg.reply_to_id,
-            "is_pinned": msg.is_pinned,
-            "is_announcement": msg.is_announcement,
-        }
+        return {"message_id": msg.id, "reactions": services.count_reactions(msg)}

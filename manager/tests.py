@@ -57,7 +57,7 @@ class FilledDashboardTests(DashboardTestCase):
             if url in seen:
                 continue
             seen.add(url)
-            response = self.client.get(url)
+            response = self.client.get(url, follow=True)
             self.assertEqual(response.status_code, 200, url)
             # Lesson notes in a textarea may teach template code
             html = re.sub(r'<(script|textarea).*?</\1>', '', response.content.decode(), flags=re.S)
@@ -141,16 +141,19 @@ class FilledDashboardTests(DashboardTestCase):
     def test_chat_actions_only_work_as_a_post(self):
         for name, pk in (
             ('chat_toggle_pin_message', self.message.id), ('chat_toggle_announcement', self.message.id),
-            ('chat_mute_user', self.state.id), ('chat_ban_user', self.state.id),
             ('chat_toggle_lock', self.room.id), ('chat_toggle_readonly', self.room.id),
             ('chat_report_resolve', self.report.id), ('chat_delete_message', self.message.id),
             ('chat_toggle_archive', self.room.id),
         ):
             self.assertEqual(self.client.get(reverse(f'manager:{name}', args=[pk])).status_code, 405, name)
             self.assertEqual(self.post(name, pk).status_code, 200, name)
+        for name in ('chat_delete_all_from', 'chat_mute_user', 'chat_ban_user'):
+            args = [self.room.id, self.student.id]
+            self.assertEqual(self.client.get(reverse(f'manager:{name}', args=args)).status_code, 405, name)
+            self.assertEqual(self.post(name, *args).status_code, 200, name)
         for row in (self.message, self.state, self.room, self.report):
             row.refresh_from_db()
-        self.assertTrue(self.message.is_deleted and self.message.is_pinned and self.message.is_announcement)
+        self.assertTrue(self.message.is_deleted and self.message.is_announcement)
         self.assertTrue(self.state.is_banned and self.state.is_muted)
         self.assertTrue(self.room.is_locked and self.room.read_only and self.room.is_archived)
         self.assertTrue(self.report.resolved)
@@ -159,6 +162,63 @@ class FilledDashboardTests(DashboardTestCase):
         page = self.client.get(reverse('manager:chat_room_management', args=[self.room.id]))
         self.assertContains(page, 'hello all')
         self.assertNotContains(page, 'toast-enter"')
+
+    def test_every_course_has_a_chat_to_manage(self):
+        other = Course.objects.create(title='Quiet', slug='quiet', instructor='Asha', price=1, description='d')
+        Enrollment.objects.create(user=self.student, course=other)
+        link = reverse('manager:chat_open', args=[other.id])
+        self.assertContains(self.client.get(reverse('manager:chat_management')), link)
+        self.assertContains(self.client.get(reverse('manager:course_list')), link)
+        page = self.client.get(link, follow=True)
+        # The student never opened this chat, and can be blocked all the same
+        self.assertContains(page, reverse('manager:chat_ban_user', args=[other.chat_room.id, self.student.id]))
+        self.assertFalse(ChatParticipantState.objects.filter(room=other.chat_room).exists())
+
+    def test_chat_numbers_for_each_course(self):
+        zoe = User.objects.create_user('zoe')
+        Enrollment.objects.create(user=zoe, course=self.course)
+        ChatMessage.objects.create(room=self.room, user=zoe, content='hi')
+        ChatMessage.objects.create(room=self.room, user=zoe, is_deleted=True)
+        self.post('chat_ban_user', self.room.id, zoe.id)
+        row = self.client.get(reverse('manager:chat_management')).context['courses'].get(id=self.course.id)
+        self.assertEqual((row.total_messages, row.students, row.blocked, row.open_reports), (2, 2, 1, 1))
+
+    def test_blocking_is_for_one_course_and_can_be_undone(self):
+        self.post('chat_ban_user', self.room.id, self.student.id)
+        self.assertFalse(self.room.can_access(self.student))
+        other = CourseChatRoom.objects.create(course=Course.objects.create(
+            title='Quiet', slug='quiet', instructor='Asha', price=1, description='d'))
+        Enrollment.objects.create(user=self.student, course=other.course)
+        self.assertTrue(other.can_access(self.student))
+        self.assertContains(self.post('chat_ban_user', self.room.id, self.student.id), 'back in this chat')
+        self.assertTrue(self.room.can_access(self.student))
+        page = self.client.get(reverse('manager:chat_room_management', args=[self.room.id]))
+        self.assertContains(page, 'Unblocked · @sam')
+
+    def test_admins_cannot_be_blocked_or_muted(self):
+        for name in ('chat_ban_user', 'chat_mute_user'):
+            self.assertEqual(self.post(name, self.room.id, self.admin.id).status_code, 404)
+
+    def test_deleting_all_messages_of_one_person(self):
+        ChatMessage.objects.create(room=self.room, user=self.student, content='two')
+        ChatMessage.objects.create(room=self.room, user=self.admin, content='keep me')
+        self.assertContains(self.post('chat_delete_all_from', self.room.id, self.student.id), '2 messages from @sam deleted')
+        self.assertEqual(ChatMessage.objects.get(is_deleted=False).content, 'keep me')
+        self.assertFalse(ChatMessage.objects.filter(is_deleted=True).exclude(content='').exists())
+        self.assertFalse(ChatReport.objects.filter(resolved=False).exists())  # Nothing left to look at
+
+    def test_chat_actions_go_back_to_the_search_but_never_to_another_site(self):
+        here = reverse('manager:chat_room_management', args=[self.room.id])
+        for sent, expected in ((f'{here}?q=hello', f'{here}?q=hello'), ('https://evil.example/', here), ('//evil.example', here)):
+            response = self.client.post(reverse('manager:chat_toggle_pin_message', args=[self.message.id]), {'next': sent})
+            self.assertRedirects(response, expected)
+
+    def test_students_cannot_use_chat_management(self):
+        self.client.force_login(self.student)
+        self.client.post(reverse('manager:chat_delete_message', args=[self.message.id]))
+        self.client.post(reverse('manager:chat_ban_user', args=[self.room.id, self.student.id]))
+        self.message.refresh_from_db()
+        self.assertFalse(self.message.is_deleted or ChatParticipantState.objects.filter(is_banned=True).exists())
 
     def test_locked_room_takes_no_messages(self):
         self.assertTrue(self.room.is_open)

@@ -4,15 +4,16 @@ from urllib.parse import quote
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib import messages
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from asgiref.sync import async_to_sync
-from channels.layers import get_channel_layer
 from courses.models import Course, Enrollment, Module, Lesson, LessonResource, LiveClass
 from core.models import Event, ContactMessage, SiteSetting
-from chat.models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReport, ChatModerationLog
+from chat import services as chat_services
+from chat.models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReport
 from django.contrib.auth import get_user_model
 from .forms import (
     CourseForm, EventForm, LessonForm, LessonResourceForm, LiveClassForm, ModuleForm, SiteSettingForm,
@@ -589,152 +590,192 @@ def ticket_status_update(request, ticket_id):
         return redirect('manager:ticket_list')
     return redirect('manager:ticket_list')
 
+def _chat_back(request, room):
+    """Back to where the button was, keeping any search. Only pages of this site."""
+    url = request.POST.get('next', '')
+    if url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(url)
+    return redirect('manager:chat_room_management', room_id=room.id)
+
+
+def _chat_person(user_id):
+    """The student to block or mute. Staff run the chat, so they can't be."""
+    return get_object_or_404(User, id=user_id, is_staff=False, is_superuser=False)
+
+
+def _count(rows, by):
+    # A subquery each, because counting several lists in one query multiplies them
+    return Coalesce(Subquery(rows.order_by().values(by).annotate(n=Count('pk')).values('n')), 0)
+
+
 @staff_member_required
 def chat_management(request):
-    rooms = CourseChatRoom.objects.select_related('course').annotate(total_messages=Count('messages'))
-    active_rooms = rooms.filter(is_archived=False).count()
-    total_messages = ChatMessage.objects.filter(is_deleted=False).count()
-    total_reports = ChatReport.objects.filter(resolved=False).count()
-    context = {
-        'rooms': rooms,
-        'active_rooms': active_rooms,
-        'total_messages': total_messages,
-        'total_reports': total_reports,
-    }
-    return render(request, 'manager/chat_management.html', context)
+    room = OuterRef('chat_room')
+    shown = ChatMessage.objects.filter(is_deleted=False)
+    open_reports = ChatReport.objects.filter(resolved=False)
+    courses = Course.objects.select_related('chat_room').annotate(
+        total_messages=_count(rows=shown.filter(room=room), by='room'),
+        students=_count(rows=Enrollment.objects.filter(course=OuterRef('pk'), is_active=True), by='course'),
+        blocked=_count(rows=ChatParticipantState.objects.filter(room=room, is_banned=True), by='room'),
+        open_reports=_count(rows=open_reports.filter(message__room=room), by='message__room'),
+    ).order_by('title')
+    return render(request, 'manager/chat_management.html', {
+        'courses': courses,
+        'total_messages': shown.count(),
+        'total_reports': open_reports.count(),
+        'total_blocked': ChatParticipantState.objects.filter(is_banned=True).count(),
+    })
+
+
+@staff_member_required
+def chat_open(request, course_id):
+    """The chat of a course, also when nobody has opened it yet."""
+    course = get_object_or_404(Course, id=course_id)
+    room, _ = CourseChatRoom.objects.get_or_create(course=course, defaults={'title': f'{course.title} Community'})
+    return redirect('manager:chat_room_management', room_id=room.id)
+
 
 @staff_member_required
 def chat_room_management(request, room_id):
-    room = get_object_or_404(CourseChatRoom, id=room_id)
+    room = get_object_or_404(CourseChatRoom.objects.select_related('course'), id=room_id)
     q = (request.GET.get('q') or '').strip()
     user_q = (request.GET.get('user') or '').strip()
-    messages_qs = room.messages.select_related('user', 'reply_to').order_by('-created_at')
+    found = room.messages.select_related('user').prefetch_related(
+        Prefetch('reports', ChatReport.objects.filter(resolved=False), to_attr='open_reports')
+    ).order_by('-created_at')
     if q:
-        messages_qs = messages_qs.filter(content__icontains=q)
+        found = found.filter(content__icontains=q)
     if user_q:
-        messages_qs = messages_qs.filter(user__username__icontains=user_q)
-    participants = room.participants.select_related('user').order_by('-updated_at')[:200]
-    logs = room.moderation_logs.select_related('actor', 'target_user', 'message').order_by('-created_at')[:100]
+        found = found.filter(Q(user__username__icontains=user_q) | Q(user__first_name__icontains=user_q)
+                             | Q(user__last_name__icontains=user_q))
+
+    # Everyone who can be in this chat, also students who have never opened it
+    states = {state.user_id: state for state in room.participants.all()}
+    written = dict(room.messages.filter(is_deleted=False).order_by().values_list('user').annotate(Count('id')))
+    enrolled = room.course.enrollments.filter(is_active=True).values('user')
+    people = list(User.objects.filter(Q(id__in=enrolled) | Q(id__in=[*states, *written])))
+    for person in people:
+        person.chat_state = states.get(person.id)
+        person.written = written.get(person.id, 0)
+    people.sort(key=lambda p: (not (p.chat_state and p.chat_state.is_banned),
+                               not (p.chat_state and p.chat_state.is_muted), -p.written, p.username.lower()))
     return render(request, 'manager/chat_room_management.html', {
         'room': room,
-        'chat_messages': messages_qs[:400],  # Not 'messages': that is Django's own
-        'participants': participants,
-        'logs': logs,
+        'chat_messages': found[:400],  # Not 'messages': that is Django's own
+        'people': people,
+        'logs': room.moderation_logs.select_related('actor', 'target_user').order_by('-created_at')[:100],
         'q': q,
         'user_q': user_q,
     })
 
-def _log_mod_action(room, actor, action, target_user=None, message=None, details=''):
-    ChatModerationLog.objects.create(
-        room=room,
-        actor=actor,
-        action=action,
-        target_user=target_user,
-        message=message,
-        details=details,
-    )
-
-def _broadcast_room_event(room_id, payload):
-    layer = get_channel_layer()
-    async_to_sync(layer.group_send)(f"course_chat_{room_id if isinstance(room_id, int) else room_id}", payload)
 
 @staff_member_required
 @require_POST
 def chat_delete_message(request, message_id):
     msg = get_object_or_404(ChatMessage, id=message_id)
-    msg.is_deleted = True
-    msg.content = ''
-    msg.attachment = None
-    msg.save(update_fields=['is_deleted', 'content', 'attachment', 'updated_at'])
-    _log_mod_action(msg.room, request.user, 'delete_message', target_user=msg.user, message=msg)
-    _broadcast_room_event(msg.room.course_id, {"type": "message.deleted", "message_id": msg.id})
+    if not msg.is_deleted:
+        chat_services.delete_message(msg.room, request.user, msg.id)
     messages.success(request, 'Message deleted.')
-    return redirect('manager:chat_room_management', room_id=msg.room_id)
+    return _chat_back(request, msg.room)
+
 
 @staff_member_required
 @require_POST
 def chat_toggle_pin_message(request, message_id):
-    msg = get_object_or_404(ChatMessage, id=message_id)
+    msg = get_object_or_404(ChatMessage, id=message_id, is_deleted=False)
     msg.is_pinned = not msg.is_pinned
     msg.save(update_fields=['is_pinned', 'updated_at'])
-    _log_mod_action(msg.room, request.user, 'toggle_pin', target_user=msg.user, message=msg, details=f'pinned={msg.is_pinned}')
-    _broadcast_room_event(msg.room.course_id, {"type": "message.updated", "message": {
-        "id": msg.id, "content": msg.content, "is_pinned": msg.is_pinned, "is_announcement": msg.is_announcement,
-        "is_edited": msg.is_edited, "is_deleted": msg.is_deleted, "reply_to": msg.reply_to_id,
-        "user_id": msg.user_id, "username": msg.user.username, "avatar": msg.user.profile.get_avatar_url() if hasattr(msg.user, "profile") else "",
-        "created_at": msg.created_at.isoformat(), "updated_at": msg.updated_at.isoformat()
-    }})
-    return redirect('manager:chat_room_management', room_id=msg.room_id)
+    chat_services.log_action(msg.room, request.user, 'Pinned a message' if msg.is_pinned else 'Unpinned a message',
+                             target_user=msg.user, message=msg)
+    messages.success(request, 'Message pinned.' if msg.is_pinned else 'Message unpinned.')
+    return _chat_back(request, msg.room)
+
 
 @staff_member_required
 @require_POST
 def chat_toggle_announcement(request, message_id):
-    msg = get_object_or_404(ChatMessage, id=message_id)
+    msg = get_object_or_404(ChatMessage, id=message_id, is_deleted=False)
     msg.is_announcement = not msg.is_announcement
     msg.save(update_fields=['is_announcement', 'updated_at'])
-    _log_mod_action(msg.room, request.user, 'toggle_announcement', target_user=msg.user, message=msg, details=f'announcement={msg.is_announcement}')
-    _broadcast_room_event(msg.room.course_id, {"type": "message.updated", "message": {
-        "id": msg.id, "content": msg.content, "is_pinned": msg.is_pinned, "is_announcement": msg.is_announcement,
-        "is_edited": msg.is_edited, "is_deleted": msg.is_deleted, "reply_to": msg.reply_to_id,
-        "user_id": msg.user_id, "username": msg.user.username, "avatar": msg.user.profile.get_avatar_url() if hasattr(msg.user, "profile") else "",
-        "created_at": msg.created_at.isoformat(), "updated_at": msg.updated_at.isoformat()
-    }})
-    return redirect('manager:chat_room_management', room_id=msg.room_id)
+    chat_services.log_action(msg.room, request.user,
+                             'Marked as announcement' if msg.is_announcement else 'Removed announcement mark',
+                             target_user=msg.user, message=msg)
+    messages.success(request, 'Marked as announcement.' if msg.is_announcement else 'Announcement mark removed.')
+    return _chat_back(request, msg.room)
+
 
 @staff_member_required
 @require_POST
-def chat_mute_user(request, state_id):
-    st = get_object_or_404(ChatParticipantState, id=state_id)
-    if st.muted_until and st.muted_until > timezone.now():
-        st.muted_until = None
-    else:
-        st.muted_until = timezone.now() + datetime.timedelta(hours=12)
-    st.save(update_fields=['muted_until', 'updated_at'])
-    _log_mod_action(st.room, request.user, 'mute_toggle', target_user=st.user, details=str(st.muted_until))
-    return redirect('manager:chat_room_management', room_id=st.room_id)
+def chat_mute_user(request, room_id, user_id):
+    room = get_object_or_404(CourseChatRoom, id=room_id)
+    person = _chat_person(user_id)
+    state = room.participants.filter(user=person).first()
+    muted = not (state and state.is_muted)
+    chat_services.set_muted_until(
+        room, request.user, person, timezone.now() + datetime.timedelta(hours=12) if muted else None)
+    messages.success(request, f"@{person.username} {'is muted for 12 hours' if muted else 'can write again'}.")
+    return _chat_back(request, room)
+
 
 @staff_member_required
 @require_POST
-def chat_ban_user(request, state_id):
-    st = get_object_or_404(ChatParticipantState, id=state_id)
-    st.is_banned = not st.is_banned
-    st.save(update_fields=['is_banned', 'updated_at'])
-    _log_mod_action(st.room, request.user, 'ban_toggle', target_user=st.user, details=f'banned={st.is_banned}')
-    return redirect('manager:chat_room_management', room_id=st.room_id)
+def chat_ban_user(request, room_id, user_id):
+    room = get_object_or_404(CourseChatRoom, id=room_id)
+    person = _chat_person(user_id)
+    blocked = not room.participants.filter(user=person, is_banned=True).exists()
+    chat_services.set_blocked(room, request.user, person, blocked)
+    messages.success(request, f"@{person.username} is {'blocked from' if blocked else 'back in'} this chat.")
+    return _chat_back(request, room)
+
+
+@staff_member_required
+@require_POST
+def chat_delete_all_from(request, room_id, user_id):
+    room = get_object_or_404(CourseChatRoom, id=room_id)
+    person = get_object_or_404(User, id=user_id)
+    count = chat_services.delete_all_from(room, request.user, person)
+    messages.success(request, f"{count} message{'' if count == 1 else 's'} from @{person.username} deleted.")
+    return _chat_back(request, room)
+
+
+def _toggle_room(request, room_id, field, on, off):
+    room = get_object_or_404(CourseChatRoom, id=room_id)
+    value = not getattr(room, field)
+    setattr(room, field, value)
+    room.save(update_fields=[field])
+    chat_services.log_action(room, request.user, on if value else off)
+    messages.success(request, f'{on if value else off}.')
+    return _chat_back(request, room)
+
 
 @staff_member_required
 @require_POST
 def chat_toggle_lock(request, room_id):
-    room = get_object_or_404(CourseChatRoom, id=room_id)
-    room.is_locked = not room.is_locked
-    room.save(update_fields=['is_locked'])
-    _log_mod_action(room, request.user, 'room_lock_toggle', details=f'locked={room.is_locked}')
-    return redirect('manager:chat_room_management', room_id=room.id)
+    return _toggle_room(request, room_id, 'is_locked', 'Chat locked', 'Chat unlocked')
+
 
 @staff_member_required
 @require_POST
 def chat_toggle_readonly(request, room_id):
-    room = get_object_or_404(CourseChatRoom, id=room_id)
-    room.read_only = not room.read_only
-    room.save(update_fields=['read_only'])
-    _log_mod_action(room, request.user, 'room_readonly_toggle', details=f'read_only={room.read_only}')
-    return redirect('manager:chat_room_management', room_id=room.id)
+    return _toggle_room(request, room_id, 'read_only', 'Only admins can write now', 'Everyone can write again')
+
 
 @staff_member_required
 @require_POST
 def chat_toggle_archive(request, room_id):
-    room = get_object_or_404(CourseChatRoom, id=room_id)
-    room.is_archived = not room.is_archived
-    room.save(update_fields=['is_archived'])
-    _log_mod_action(room, request.user, 'room_archive_toggle', details=f'archived={room.is_archived}')
-    return redirect('manager:chat_management')
+    return _toggle_room(request, room_id, 'is_archived', 'Chat hidden from students', 'Chat shown to students again')
+
 
 @staff_member_required
 def chat_reports(request):
     reports = ChatReport.objects.select_related(
         'reporter', 'message__room__course', 'message__user'
     ).order_by('resolved', '-created_at')
+    blocked = set(ChatParticipantState.objects.filter(is_banned=True).values_list('room', 'user'))
+    for report in reports:
+        report.writer_blocked = (report.message.room_id, report.message.user_id) in blocked
     return render(request, 'manager/chat_reports.html', {'reports': reports})
+
 
 @staff_member_required
 @require_POST

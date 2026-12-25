@@ -27,9 +27,11 @@
                 <td class="px-4 py-3 text-xs text-maintext">{% if report.message.is_deleted %}<span class="text-mainmuted italic">Deleted</span>{% else %}{{ report.message.content|truncatechars:100|default:report.message.attachment_name }}{% endif %}<span class="block text-mainmuted">by {{ report.message.user.username }}</span></td>
                 <td class="px-4 py-3 text-xs text-white">{{ report.reporter.username }}</td>
                 <td class="px-4 py-3 text-xs text-maintext">{{ report.reason }}</td>
-                <td class="px-4 py-3 text-xs text-mainmuted">{{ report.created_at|date:"M d, H:i" }}</td>
+                <td class="px-4 py-3 text-xs text-mainmuted">{{ report.created_at|date:"M d, h:i A" }}</td>
                 <td class="px-4 py-3 text-xs space-x-2 whitespace-nowrap">
-                    <a href="{% url 'manager:chat_room_management' report.message.room_id %}?user={{ report.message.user.username|urlencode }}" class="text-mainaccent hover:underline">Open room</a>
+                    <a href="{% url 'manager:chat_room_management' report.message.room_id %}?user={{ report.message.user.username|urlencode }}" class="text-mainaccent hover:underline">Open chat</a>
+                    {% if not report.message.is_deleted %}<form method="POST" action="{% url 'manager:chat_delete_message' report.message_id %}" class="inline" onsubmit="return confirm('Delete this message for everyone? This can\'t be undone.')">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="text-red-500 hover:underline">Delete message</button></form>{% endif %}
+                    {% if not report.message.user.is_staff and not report.message.user.is_superuser %}<form method="POST" action="{% url 'manager:chat_ban_user' report.message.room_id report.message.user_id %}" class="inline"{% if not report.writer_blocked %} onsubmit="return confirm('Block this person? They will not be able to read or write in this chat.')"{% endif %}>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="text-red-500 hover:underline">{% if report.writer_blocked %}Unblock{% else %}Block{% endif %} @{{ report.message.user.username }}</button></form>{% endif %}
                     <form method="POST" action="{% url 'manager:chat_report_resolve' report.id %}" class="inline">{% csrf_token %}<button type="submit" class="{% if report.resolved %}text-mainmuted{% else %}text-green-600{% endif %} hover:underline">{% if report.resolved %}Reopen{% else %}Mark resolved{% endif %}</button></form>
                 </td>
             </tr>

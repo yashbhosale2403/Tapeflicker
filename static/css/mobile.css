@@ -1,0 +1,128 @@
+/* Phones and tablets only.
+   This file is linked with a media rule (see templates/includes/mobile_css.html), so laptops never
+   apply anything in it, not even in a narrow window. Keep every phone-only fix here. */
+
+/* ---------- Whole site ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+a, button, select, label, summary { touch-action: manipulation; }
+
+/* iPhones zoom the page when a box with text under 16px is tapped */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+
+/* Nothing smaller than 11px */
+.text-\[9px\], .text-\[10px\], .sidebar-label, .chat-tag,
+[style*="font-size: 9px"], [style*="font-size: 10px"], [style*="font-size: 10.5px"], [style*="font-size:10.5px"] { font-size: 11px !important; }
+
+/* 12 columns with wide gaps do not fit a phone, and pushed the page sideways */
+[style*="grid-template-columns: repeat(12, 1fr)"] { column-gap: 0 !important; }
+.db-aside-col, .db-main-col, .lp-main-col, .lp-aside-col { min-width: 0; }
+
+/* ---------- Top bar and footer ---------- */
+@media (max-width: 859px) {
+  /* The dark mode button had no place on phones */
+  .tf-navbar-root .tf-hdr-actions { display: flex !important; margin-left: auto; }
+  .tf-navbar-root .tf-hdr-actions > :not([data-theme-toggle]) { display: none !important; }
+  .tf-navbar-container { gap: 8px; }
+  .tf-navbar-root .tf-mobile-btn { min-width: 44px; min-height: 44px; margin-right: -9px; }
+}
+#tf-mobile-drawer { max-height: calc(100dvh - var(--tf-nav-h)); overflow-y: auto; }
+#tf-mobile-drawer a:not(.tf-hdr-btn) { padding: 10px 0 !important; }
+#tf-mobile-drawer > div { gap: 4px !important; }
+html #tf-footer nav a, html #tf-footer button { padding: 10px 0; }
+html #tf-footer nav { padding-bottom: 6px; }
+
+/* ---------- Home, courses, events ---------- */
+html .tf-btn-filter, html .tf-gear-btn { min-height: 40px; }
+.btn-watch-chip { min-height: 38px; display: inline-flex; align-items: center; }
+.module-header { gap: 12px; }
+.module-header > span { white-space: nowrap; flex-shrink: 0; }
+
+/* "Courses / Cybersecurity / long name": one line, the last part is shortened */
+[style*="margin-bottom: 24px; font-weight: 500"] > a { padding: 9px 0; white-space: nowrap; }
+[style*="margin-bottom: 24px; font-weight: 500"] > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Event page: the thin lines between host, date and time hang loose once they wrap */
+[style*="width: 1px; height: 28px"] { display: none !important; }
+
+/* The "Press /" hint needs a keyboard */
+#event-search + span { display: none; }
+.db-main-col span[style*="monospace"] { white-space: nowrap; }
+
+/* My Learning */
+[style*="min-width: 260px"] { min-width: 0 !important; flex: 1 1 100% !important; }
+
+/* ---------- Lesson page ---------- */
+.lp-btn-primary, .lp-btn-outline { white-space: nowrap; min-height: 42px; padding-left: 16px !important; padding-right: 16px !important; }
+
+/* The lesson list sits under the video here, so it needs no height limit (it collapsed on a phone held sideways) */
+@media (max-width: 1023px) {
+  .lp-aside-col > .lp-card { position: static !important; max-height: none !important; }
+}
+
+#forgot-password, .cert-bar a.back { padding: 11px 0; }
+
+/* ---------- Sign in and sign up: the form comes first ---------- */
+@media (max-width: 767px) {
+  .tf-curtain:has(#login-form) > :first-child, .tf-curtain:has(#signup-form) > :first-child { order: 2; }
+  #toggle-password, #login-form button[type="button"], #signup-form button[type="button"] { min-width: 40px; min-height: 40px; display: inline-flex !important; align-items: center; justify-content: center; }
+}
+
+/* ---------- Course chat ---------- */
+#message-search { min-width: 0; }
+[data-action="react"], [data-action="reply"], [data-action="edit"], [data-action="delete"], [data-action="report"] { min-height: 36px; min-width: 30px; padding: 0 4px; font-size: 13px; }
+#chat-input::placeholder { font-size: 14px; }
+
+/* ---------- Main dashboard ---------- */
+body.h-screen { height: 100dvh; }
+.topbar ~ main button:not(.toast-enter button), .main-btn-primary, .main-btn-ghost, .chat-act { min-height: 40px; }
+.topbar ~ main .toast-enter button { min-width: 40px; min-height: 40px; }
+.topbar a.w-8.h-8 { width: 40px; height: 40px; }
+.topbar #admin-sidebar-toggle { min-width: 40px; min-height: 40px; }
+.sidebar .sidebar-link { padding-top: 11px; padding-bottom: 11px; font-size: 14px; }
+.topbar ~ main .break-email, .topbar ~ main .min-w-0 .text-xs { overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .topbar ~ main > .p-6 { padding: 18px 16px 32px; }
+  .topbar ~ main .p-8 { padding: 20px 16px; }
+
+  .topbar ~ main .fixed.top-16.right-6 { left: 16px; right: 16px; width: auto; max-width: none; }
+
+  .topbar ~ main .flex:has(> .relative > input.pl-10) { width: 100%; flex-wrap: wrap; gap: 12px; }
+  .topbar ~ main .relative:has(> input.pl-10) { flex: 1 1 100%; }
+  .topbar ~ main a.rounded-lg.text-xs, .topbar ~ main a.text-\[11px\] { min-height: 40px; display: inline-flex; align-items: center; }
+
+  /* Search boxes and pickers above the lists use the full width */
+  .topbar ~ main input.pl-10, .topbar ~ main .relative:has(> input.pl-10) { width: 100% !important; max-width: none; }
+
+  /* "Are you sure?" page: one button per row */
+  .topbar ~ main form.flex.gap-4 { flex-direction: column; }
+}
+
+@media (max-width: 1023px) {
+  /* Search was missing on phones and squashed on small tablets: it gets its own row under the title */
+  .topbar { height: auto !important; flex-wrap: wrap; padding: 8px 16px !important; row-gap: 8px; }
+  .topbar > .md\:block { display: block !important; order: 9; flex: 1 0 100%; max-width: none; margin: 0; }
+
+  /* Tables become cards, so no column or button is out of sight */
+  .topbar ~ main thead { display: none; }
+  .topbar ~ main table, .topbar ~ main tbody { display: block; width: 100%; min-width: 0; }
+  .topbar ~ main tbody tr:not(.hidden) { display: block; padding: 10px 0; }
+  .topbar ~ main tbody td { display: block; position: relative; width: auto !important; max-width: none !important; min-height: 36px; padding: 8px 16px !important; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .topbar ~ main tbody td[data-label] { padding-left: 128px !important; }
+  .topbar ~ main tbody td[data-label]::before { content: attr(data-label); position: absolute; left: 16px; top: 10px; width: 106px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #6B7280; overflow-wrap: normal; }
+  .topbar ~ main tbody td[colspan] { text-align: center !important; }
+  .topbar ~ main tbody td .justify-end { justify-content: flex-start; }
+  .topbar ~ main tbody td .flex { flex-wrap: wrap; }
+  .topbar ~ main tbody td .truncate { white-space: normal; max-width: none; }
+  .topbar ~ main tbody td a.inline-block { display: inline-flex; min-width: 40px; min-height: 40px; align-items: center; justify-content: center; }
+  .topbar ~ main tbody td select { min-height: 40px; }
+  .topbar ~ main tbody td .ml-4 { margin-left: 0; }
+  .topbar ~ main tbody td > a, .topbar ~ main tbody td > form.inline { margin-right: 16px; }
+}
+
+/* ---------- Dark mode: words that had almost the same colour as their background ---------- */
+html[data-theme="dark"] label[style*="color: #424245"], html[data-theme="dark"] aside a[style*="color: #424245"], html[data-theme="dark"] .db-aside-col a[style*="color: #424245"] { color: #D2D2D7 !important; }
+html[data-theme="dark"] label[style*="color: #1D1D1F"], html[data-theme="dark"] a[style*="color: #1D1D1F; text-decoration: underline"] { color: #F5F5F7 !important; }
+html[data-theme="dark"] .tf-curtain [style*="background: #F5F5F7; border"] { background: #1F1F26 !important; border-color: rgba(255,255,255,.1) !important; }
+html[data-theme="dark"] .lp-card { background: #16161C !important; border-color: rgba(255,255,255,.1) !important; }
+html[data-theme="dark"] div:has(> div > .tf-quote-avatar) { background: #16161C !important; border-color: rgba(255,255,255,.1) !important; }

@@ -27,6 +27,8 @@ class CourseChatRoom(models.Model):
             return False
         if user.is_staff or user.is_superuser:
             return True
+        if self.participants.filter(user=user, is_banned=True).exists():
+            return False
         return Enrollment.objects.filter(user=user, course=self.course, is_active=True).exists()
 
 

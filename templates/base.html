@@ -91,6 +91,7 @@
         })();
     </script>
     {% block extra_head %}{% endblock %}
+    {% include 'includes/mobile_css.html' %}
 </head>
 <body class="{% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'home' %}dashboard-page {% endif %}{% block body_class %}{% endblock %} antialiased min-h-screen flex flex-col relative selection:bg-accent-neon selection:text-black">
 

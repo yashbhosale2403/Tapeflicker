@@ -1,17 +1,22 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
-from django.http import JsonResponse
-from django.db.models import Count, Q
+from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.cache import never_cache
+from django.db.models import Q
+from django.http import Http404, JsonResponse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from courses.models import Course, Enrollment
-from .models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReaction, ChatReport, ChatModerationLog
+from . import services
+from .models import CourseChatRoom, ChatMessage, ChatParticipantState, ChatReport
 from .utils import can_moderate_chat
 import os
 
 
 ALLOWED_UPLOAD_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf', '.zip'}
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+PAGE_SIZE = 150
+ONLINE_MINUTES = 5
 
 
 def _ensure_room(course):
@@ -31,7 +36,7 @@ def chat_hub(request):
     rooms = []
     for enrollment in enrollments:
         room = _ensure_room(enrollment.course)
-        if not room.is_archived:
+        if not room.is_archived and room.can_access(request.user):
             rooms.append(room)
     return render(request, "chat/hub.html", {"rooms": rooms})
 
@@ -44,63 +49,122 @@ def course_chat_room(request, course_id):
     room = _ensure_room(course)
     if room.is_archived:
         return redirect("chat:hub")
+    if not room.can_access(request.user):
+        return render(request, "chat/blocked.html", {"course": course}, status=403)
     state, _ = ChatParticipantState.objects.get_or_create(room=room, user=request.user)
     state.last_read_at = timezone.now()
     state.unread_count = 0
     state.save(update_fields=["last_read_at", "unread_count", "updated_at"])
-    messages = room.messages.select_related("user", "reply_to").prefetch_related("reactions").order_by("created_at")[:150]
-    online_count = room.participants.filter(updated_at__gte=timezone.now() - timezone.timedelta(minutes=5)).count()
-    participants = room.participants.select_related("user")[:25]
-    pinned = room.messages.filter(is_pinned=True, is_deleted=False).select_related("user").order_by("-created_at")[:20]
+    now = timezone.now()
+    latest = services.message_queryset(room).filter(is_deleted=False).order_by("-created_at")[:PAGE_SIZE]
+    pinned = room.messages.filter(is_pinned=True, is_deleted=False).order_by("-created_at")[:20]
     return render(request, "chat/room.html", {
         "course": course,
         "room": room,
-        "messages": messages,
-        "participants": participants,
-        "online_count": online_count,
+        "chat_data": {
+            "messages": [services.serialize_message(m) for m in reversed(latest)],
+            "cursor": now.isoformat(),
+            "online": _online_names(room),
+            "closed": services.why_cannot_post(room, request.user),
+        },
+        "can_moderate": can_moderate_chat(request.user),
         "pinned_messages": pinned,
         "state": state,
-        "is_moderator": can_moderate_chat(request.user),
     })
 
 
-@login_required(login_url='accounts:login')
+def _online_names(room):
+    since = timezone.now() - timezone.timedelta(minutes=ONLINE_MINUTES)
+    people = room.participants.filter(last_read_at__gte=since, is_banned=False).select_related("user").order_by("user__username")
+    return [p.user.get_full_name() or p.user.username for p in people[:50]]
+
+
+def _open_room(request, course_id):
+    """The room, or None if this person can't use it. For requests made by the chat page."""
+    room = CourseChatRoom.objects.select_related("course").filter(course_id=course_id, is_archived=False).first()
+    return room if room and room.can_access(request.user) else None
+
+
+def _forbidden():
+    return JsonResponse({"status": "forbidden", "message": "You can't use this chat any more. Please ask the Tapeflicker team."}, status=403)
+
+
+def _message_reply(action, *args, **kwargs):
+    try:
+        msg = action(*args, **kwargs)
+    except services.ChatError as error:
+        return JsonResponse({"status": "error", "message": str(error)}, status=400)
+    msg = services.message_queryset(msg.room).get(id=msg.id)
+    return JsonResponse({"status": "success", "message": services.serialize_message(msg)})
+
+
+@require_GET
+@never_cache
+def new_messages(request, course_id):
+    """Everything that was written, edited, deleted or reacted to since `after`."""
+    room = _open_room(request, course_id)
+    if not room:
+        return _forbidden()
+    try:
+        after = parse_datetime(request.GET.get("after", ""))
+    except ValueError:
+        after = None
+    if not after or timezone.is_naive(after):
+        return JsonResponse({"status": "error", "message": "Please reload the page."}, status=400)
+    now = timezone.now()
+    # Look back a little further, so a message saved at the same moment isn't missed.
+    # The page ignores what it already shows.
+    changed = list(services.message_queryset(room).filter(
+        updated_at__gte=after - timezone.timedelta(seconds=5)).order_by("updated_at")[:PAGE_SIZE])
+    cursor = changed[-1].updated_at if len(changed) == PAGE_SIZE else now
+
+    # Shows as online, without writing to the database on every request
+    seen = ChatParticipantState.objects.filter(room=room, user=request.user)
+    seen.filter(Q(last_read_at=None) | Q(last_read_at__lt=now - timezone.timedelta(minutes=1))).update(
+        updated_at=now, last_read_at=now, unread_count=0)
+    return JsonResponse({
+        "status": "success",
+        "messages": [services.serialize_message(m) for m in changed],
+        "cursor": cursor.isoformat(),
+        "online": _online_names(room),
+        "closed": services.why_cannot_post(room, request.user),
+    })
+
+
 @require_POST
-def upload_attachment(request, course_id):
-    course = get_object_or_404(Course, id=course_id)
-    if not _is_enrolled(request.user, course):
-        return JsonResponse({"status": "forbidden"}, status=403)
-    room = _ensure_room(course)
+def send_message(request, course_id):
+    room = _open_room(request, course_id)
+    if not room:
+        return _forbidden()
     uploaded = request.FILES.get("file")
-    content = (request.POST.get("content") or "").strip()
-    reply_to = request.POST.get("reply_to")
-    if not uploaded:
-        return JsonResponse({"status": "error", "message": "No file uploaded"}, status=400)
-    ext = os.path.splitext(uploaded.name)[1].lower()
-    if ext not in ALLOWED_UPLOAD_EXTENSIONS:
-        return JsonResponse({"status": "error", "message": "Unsupported file type"}, status=400)
-    if uploaded.size > MAX_UPLOAD_BYTES:
-        return JsonResponse({"status": "error", "message": "File too large"}, status=400)
-    state, _ = ChatParticipantState.objects.get_or_create(room=room, user=request.user)
-    if state.is_banned or state.is_muted or not room.is_open:
-        return JsonResponse({"status": "forbidden"}, status=403)
-    reply_obj = room.messages.filter(id=reply_to).first() if reply_to else None
-    msg = ChatMessage.objects.create(
-        room=room,
-        user=request.user,
-        content=content,
-        attachment=uploaded,
-        attachment_name=uploaded.name,
-        reply_to=reply_obj,
-    )
-    return JsonResponse({"status": "success", "message_id": msg.id})
+    if uploaded:
+        if os.path.splitext(uploaded.name)[1].lower() not in ALLOWED_UPLOAD_EXTENSIONS:
+            return JsonResponse({"status": "error", "message": "That file type isn't allowed. Use an image, PDF or ZIP."}, status=400)
+        if uploaded.size > MAX_UPLOAD_BYTES:
+            return JsonResponse({"status": "error", "message": "That file is too large. The limit is 12 MB."}, status=400)
+    return _message_reply(services.create_message, room, request.user, request.POST.get("content"),
+                          reply_to=request.POST.get("reply_to"), attachment=uploaded)
+
+
+@require_POST
+def change_message(request, course_id, message_id, action):
+    room = _open_room(request, course_id)
+    if not room:
+        return _forbidden()
+    if action == "edit":
+        return _message_reply(services.edit_message, room, request.user, message_id, request.POST.get("content"))
+    if action == "delete":
+        return _message_reply(services.delete_message, room, request.user, message_id)
+    if action == "react":
+        return _message_reply(services.react, room, request.user, message_id, request.POST.get("emoji"))
+    raise Http404
 
 
 @login_required(login_url='accounts:login')
 @require_POST
 def report_message(request, message_id):
     msg = get_object_or_404(ChatMessage, id=message_id, is_deleted=False)
-    if not _is_enrolled(request.user, msg.room.course):
+    if not msg.room.can_access(request.user):
         return JsonResponse({"status": "forbidden"}, status=403)
     reason = (request.POST.get("reason") or "").strip()[:300]
     if not reason:
@@ -108,4 +172,3 @@ def report_message(request, message_id):
     ChatReport.objects.get_or_create(message=msg, reporter=request.user, defaults={"reason": reason})
     return JsonResponse({"status": "success"})
 
-# Create your views here.

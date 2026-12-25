@@ -2,10 +2,10 @@
 {% block header_title %}Chat Management{% endblock %}
 
 {% block content %}
-<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-    <div class="main-card p-5"><p class="text-xs text-mainmuted">Active Rooms</p><p class="text-3xl text-white font-sora font-bold">{{ active_rooms }}</p></div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
     <div class="main-card p-5"><p class="text-xs text-mainmuted">Total Messages</p><p class="text-3xl text-white font-sora font-bold">{{ total_messages }}</p></div>
-    <div class="main-card p-5"><p class="text-xs text-mainmuted">Open Reports</p><p class="text-3xl text-white font-sora font-bold">{{ total_reports }}</p></div>
+    <div class="main-card p-5"><p class="text-xs text-mainmuted">Blocked People</p><p class="text-3xl text-white font-sora font-bold">{{ total_blocked }}</p></div>
+    <a href="{% url 'manager:chat_reports' %}" class="main-card p-5 block"><p class="text-xs text-mainmuted">Open Reports</p><p class="text-3xl font-sora font-bold {% if total_reports %}text-red-500{% else %}text-white{% endif %}">{{ total_reports }}</p><span class="text-xs text-mainaccent">See all reports →</span></a>
 </div>
 
 <div class="glass-panel rounded-xl overflow-hidden">
@@ -15,33 +15,30 @@
             <tr>
                 <th class="px-5 py-3 text-xs text-mainmuted uppercase">Course</th>
                 <th class="px-5 py-3 text-xs text-mainmuted uppercase">Messages</th>
-                <th class="px-5 py-3 text-xs text-mainmuted uppercase">States</th>
+                <th class="px-5 py-3 text-xs text-mainmuted uppercase">Students</th>
+                <th class="px-5 py-3 text-xs text-mainmuted uppercase">Blocked</th>
+                <th class="px-5 py-3 text-xs text-mainmuted uppercase">Reports</th>
                 <th class="px-5 py-3 text-xs text-mainmuted uppercase">Actions</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-mainborder">
-            {% for room in rooms %}
+            {% for course in courses %}
             <tr class="hover:bg-white/5">
-                <td class="px-5 py-4">
-                    <p class="text-sm text-white">{{ room.course.title }}</p>
-                    <p class="text-xs text-mainmuted">{% if room.is_archived %}Archived{% elif room.read_only %}Read-only{% elif room.is_locked %}Locked{% else %}Active{% endif %}</p>
+                <td class="px-5 py-4 min-w-[190px]">
+                    <a href="{% url 'manager:chat_open' course.id %}" class="text-sm text-white hover:underline">{{ course.title }}</a>
+                    <p class="text-xs text-mainmuted">{% include 'manager/_chat_status.html' with room=course.chat_room %}</p>
                 </td>
-                <td class="px-5 py-4 text-sm text-maintext">{{ room.total_messages }}</td>
-                <td class="px-5 py-4 text-sm text-maintext">{{ room.participants.count }}</td>
-                <td class="px-5 py-4">
-                    <a href="{% url 'manager:chat_room_management' room.id %}" class="main-btn-primary text-xs py-1.5 px-3 inline-block">Moderate</a>
-                    <form method="POST" action="{% url 'manager:chat_toggle_archive' room.id %}" class="inline">{% csrf_token %}<button type="submit" class="main-btn-ghost text-xs py-1.5 px-3 inline-block">{% if room.is_archived %}Unarchive{% else %}Archive{% endif %}</button></form>
-                </td>
+                <td class="px-5 py-4 text-sm text-maintext">{{ course.total_messages }}</td>
+                <td class="px-5 py-4 text-sm text-maintext">{{ course.students }}</td>
+                <td class="px-5 py-4 text-sm text-maintext">{{ course.blocked }}</td>
+                <td class="px-5 py-4 text-sm {% if course.open_reports %}text-red-500 font-semibold{% else %}text-maintext{% endif %}">{{ course.open_reports }}</td>
+                <td class="px-5 py-4"><a href="{% url 'manager:chat_open' course.id %}" class="main-btn-primary whitespace-nowrap">Manage chat</a></td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" class="px-5 py-10 text-center text-mainmuted">No chat rooms yet. Rooms are auto-created when users open course chat.</td></tr>
+            <tr><td colspan="6" class="px-5 py-10 text-center text-mainmuted">No courses yet. Every new course gets its own chat.</td></tr>
             {% endfor %}
         </tbody>
     </table>
     </div>
-</div>
-
-<div class="mt-5">
-    <a href="{% url 'manager:chat_reports' %}" class="text-sm text-mainaccent hover:underline">Go to Chat Reports →</a>
 </div>
 {% endblock %}

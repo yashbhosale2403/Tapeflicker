@@ -197,6 +197,7 @@
         }
     </style>
     {% block extra_head %}{% endblock %}
+    {% include 'includes/mobile_css.html' %}
 </head>
 <body class="flex h-screen overflow-hidden antialiased">
 
@@ -436,6 +437,14 @@
                 sidebarToggle.addEventListener('click', toggleSidebar);
                 backdrop.addEventListener('click', toggleSidebar);
             }
+
+            // On phones each table row is shown as a card (mobile.css), and needs its column names
+            document.querySelectorAll('main table').forEach(table => {
+                const names = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+                table.querySelectorAll('tbody td:not([colspan])').forEach(td => {
+                    if (names[td.cellIndex]) td.dataset.label = names[td.cellIndex];
+                });
+            });
         });
     </script>
 

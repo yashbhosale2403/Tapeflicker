@@ -1,97 +1,124 @@
 {% extends 'manager/base.html' %}
-{% block header_title %}Room Moderation{% endblock %}
+{% block header_title %}Course Chat{% endblock %}
+
+{% block extra_head %}
+<style>
+    .chat-act { font-size: 0.75rem; font-weight: 600; padding: 5px 10px; border-radius: 6px; border: 1px solid #F3E8C0; color: #6B7280; background: #FFFFFF; transition: background-color 0.15s, border-color 0.15s; white-space: nowrap; }
+    .chat-act:hover { background: #FFF3D2; border-color: #FB923C; }
+    .chat-act.danger { color: #DC2626; }
+    .chat-act.danger:hover { background: #FEF2F2; border-color: #FCA5A5; }
+    .chat-tag { font-size: 0.65rem; font-weight: 600; padding: 2px 7px; border-radius: 99px; background: #FFF3D2; color: #B45309; white-space: nowrap; }
+    .chat-tag.red { background: #FEE2E2; color: #B91C1C; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+{% with here=request.get_full_path %}
+<div class="mb-5 flex flex-wrap items-end justify-between gap-4">
     <div>
-        <a href="{% url 'manager:chat_management' %}" class="text-xs text-mainaccent hover:underline">Back to chat rooms</a>
-        <h2 class="text-2xl font-bold text-white mt-1">{{ room.course.title }} Chat</h2>
+        <a href="{% url 'manager:chat_management' %}" class="text-xs text-mainaccent hover:underline">← All course chats</a>
+        <h2 class="text-2xl font-bold text-white mt-1">{{ room.course.title }}</h2>
+        <p class="text-xs text-mainmuted mt-1">Chat status: <strong class="text-white">{% include 'manager/_chat_status.html' %}</strong></p>
     </div>
-    <div class="flex gap-2">
-        <form method="POST" action="{% url 'manager:chat_toggle_lock' room.id %}" class="inline">{% csrf_token %}<button type="submit" class="main-btn-ghost text-xs">{% if room.is_locked %}Unlock Room{% else %}Lock Room{% endif %}</button></form>
-        <form method="POST" action="{% url 'manager:chat_toggle_readonly' room.id %}" class="inline">{% csrf_token %}<button type="submit" class="main-btn-ghost text-xs">{% if room.read_only %}Disable Read-only{% else %}Enable Read-only{% endif %}</button></form>
+    <div class="flex flex-wrap gap-2">
+        {% if not room.is_archived %}<a href="{% url 'chat:course_room' room.course_id %}" target="_blank" class="main-btn-primary">Open chat</a>{% endif %}
+        <form method="POST" action="{% url 'manager:chat_toggle_readonly' room.id %}">{% csrf_token %}<button type="submit" class="main-btn-ghost" title="Students can read, only admins can write">{% if room.read_only %}Let everyone write{% else %}Only admins can write{% endif %}</button></form>
+        <form method="POST" action="{% url 'manager:chat_toggle_lock' room.id %}">{% csrf_token %}<button type="submit" class="main-btn-ghost" title="Everyone can read, nobody can write">{% if room.is_locked %}Unlock chat{% else %}Lock chat{% endif %}</button></form>
+        <form method="POST" action="{% url 'manager:chat_toggle_archive' room.id %}">{% csrf_token %}<button type="submit" class="main-btn-ghost" title="Students can't open the chat. Messages are kept.">{% if room.is_archived %}Show to students{% else %}Hide from students{% endif %}</button></form>
     </div>
 </div>
 
-<form method="GET" class="glass-panel rounded-xl p-4 mb-5 flex flex-wrap gap-3">
-    <input type="text" name="q" value="{{ q }}" placeholder="Search messages..." class="nav-search px-3 py-2 text-xs w-72">
-    <input type="text" name="user" value="{{ user_q }}" placeholder="Filter by username..." class="nav-search px-3 py-2 text-xs w-60">
-    <button class="main-btn-primary text-xs py-2 px-3">Filter</button>
-</form>
-
-<div class="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-5">
-    <div class="glass-panel rounded-xl overflow-hidden">
-        <div class="overflow-x-auto w-full">
-            <table class="w-full text-left">
-            <thead class="bg-white/5">
-                <tr>
-                    <th class="px-4 py-3 text-xs text-mainmuted uppercase">Message</th>
-                    <th class="px-4 py-3 text-xs text-mainmuted uppercase">User</th>
-                    <th class="px-4 py-3 text-xs text-mainmuted uppercase">Time</th>
-                    <th class="px-4 py-3 text-xs text-mainmuted uppercase">Actions</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-mainborder">
-                {% for m in chat_messages %}
-                <tr class="hover:bg-white/5 align-top">
-                    <td class="px-4 py-3 text-xs text-maintext max-w-[500px]">
-                        {% if m.is_deleted %}
-                        <span class="text-mainmuted italic">Deleted</span>
-                        {% else %}
-                        {{ m.content|truncatechars:180 }}
-                        {% endif %}
-                        <div class="mt-1">
-                            {% if m.is_pinned %}<span class="text-[10px] text-mainaccent">Pinned</span>{% endif %}
-                            {% if m.is_announcement %}<span class="text-[10px] text-amber-600 ml-2">Announcement</span>{% endif %}
-                        </div>
-                    </td>
-                    <td class="px-4 py-3 text-xs text-white">{{ m.user.username }}</td>
-                    <td class="px-4 py-3 text-xs text-mainmuted">{{ m.created_at|date:"M d, H:i" }}</td>
-                    <td class="px-4 py-3 text-xs space-x-2">
-                        {% if not m.is_deleted %}<form method="POST" action="{% url 'manager:chat_delete_message' m.id %}" class="inline" onsubmit="return confirm('Delete this message for everyone?')">{% csrf_token %}<button type="submit" class="text-red-400 hover:underline">Delete</button></form>
-                        <form method="POST" action="{% url 'manager:chat_toggle_pin_message' m.id %}" class="inline">{% csrf_token %}<button type="submit" class="text-mainaccent hover:underline">{% if m.is_pinned %}Unpin{% else %}Pin{% endif %}</button></form>
-                        <form method="POST" action="{% url 'manager:chat_toggle_announcement' m.id %}" class="inline">{% csrf_token %}<button type="submit" class="text-amber-600 hover:underline">{% if m.is_announcement %}Unannounce{% else %}Announce{% endif %}</button></form>{% endif %}
-                    </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="4" class="px-4 py-10 text-center text-mainmuted">No messages found.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
+    <section class="glass-panel rounded-xl overflow-hidden min-w-0">
+        <form method="GET" class="p-4 border-b border-mainborder flex flex-wrap gap-2">
+            <input type="search" name="q" value="{{ q }}" aria-label="Search messages" placeholder="Search messages..." class="nav-search px-3 py-2 text-xs flex-1 min-w-[150px]">
+            <input type="search" name="user" value="{{ user_q }}" aria-label="Written by" placeholder="Written by..." class="nav-search px-3 py-2 text-xs flex-1 min-w-[120px]">
+            <button class="main-btn-primary">Search</button>
+            {% if q or user_q %}<a href="{{ request.path }}" class="main-btn-ghost">Clear</a>{% endif %}
+        </form>
+        <div class="divide-y divide-mainborder xl:max-h-[70vh] overflow-y-auto">
+            {% for m in chat_messages %}
+            <article class="p-4" data-message="{{ m.id }}">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <strong class="text-white">{{ m.user.get_full_name|default:m.user.username }}</strong>
+                    <span class="text-mainmuted">@{{ m.user.username }} · {{ m.created_at|date:"M d, h:i A" }}</span>
+                    {% if m.is_pinned %}<span class="chat-tag">Pinned</span>{% endif %}
+                    {% if m.is_announcement and not m.is_deleted %}<span class="chat-tag">Announcement</span>{% endif %}
+                    {% if m.open_reports %}<span class="chat-tag red">Reported</span>{% endif %}
+                </div>
+                {% if m.is_deleted %}
+                <p class="mt-1 text-sm text-mainmuted italic">Deleted</p>
+                {% else %}
+                {% if m.content %}<p class="mt-1 text-sm text-maintext whitespace-pre-line break-words">{{ m.content }}</p>{% endif %}
+                {% if m.attachment %}<a href="{{ m.attachment.url }}" target="_blank" rel="noopener" class="mt-1 inline-block text-xs text-mainaccent hover:underline break-all">{{ m.attachment_name|default:"Attached file" }}</a>{% endif %}
+                {% for report in m.open_reports %}<p class="mt-1 text-xs text-red-500 break-words">Reported: {{ report.reason }}</p>{% endfor %}
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <form method="POST" action="{% url 'manager:chat_delete_message' m.id %}" onsubmit="return confirm('Delete this message for everyone? This can\'t be undone.')">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button type="submit" class="chat-act danger">Delete</button></form>
+                    <form method="POST" action="{% url 'manager:chat_toggle_pin_message' m.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button type="submit" class="chat-act">{% if m.is_pinned %}Unpin{% else %}Pin{% endif %}</button></form>
+                    <form method="POST" action="{% url 'manager:chat_toggle_announcement' m.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button type="submit" class="chat-act">{% if m.is_announcement %}Remove announcement{% else %}Announce{% endif %}</button></form>
+                </div>
+                {% endif %}
+            </article>
+            {% empty %}
+            <p class="px-4 py-12 text-center text-sm text-mainmuted">{% if q or user_q %}No message matches.{% else %}No messages yet.{% endif %}</p>
+            {% endfor %}
         </div>
-    </div>
+    </section>
 
-    <div class="space-y-5">
-        <div class="glass-panel rounded-xl p-4">
-            <h3 class="text-sm text-white font-semibold mb-3">Participants</h3>
-            <div class="space-y-2 max-h-72 overflow-y-auto">
-                {% for p in participants %}
-                <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="text-white">{{ p.user.username }}</span>
-                    <span class="space-x-2">
-                        <form method="POST" action="{% url 'manager:chat_mute_user' p.id %}" class="inline">{% csrf_token %}<button type="submit" class="text-amber-600 hover:underline">{% if p.is_muted %}Unmute{% else %}Mute{% endif %}</button></form>
-                        <form method="POST" action="{% url 'manager:chat_ban_user' p.id %}" class="inline">{% csrf_token %}<button type="submit" class="text-red-400 hover:underline">{% if p.is_banned %}Unban{% else %}Ban{% endif %}</button></form>
-                    </span>
+    <div class="space-y-5 min-w-0">
+        <section class="glass-panel rounded-xl p-4">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <h3 class="text-sm text-white font-semibold">People ({{ people|length }})</h3>
+                <input type="search" id="people-search" aria-label="Find a person" placeholder="Find a person..." class="nav-search px-3 py-1.5 text-xs w-40">
+            </div>
+            <div class="divide-y divide-mainborder max-h-[28rem] overflow-y-auto">
+                {% for p in people %}
+                <div class="py-3 person" data-user="{{ p.username }}">
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <strong class="text-white break-all">{{ p.get_full_name|default:p.username }}</strong>
+                        <span class="text-mainmuted break-all">@{{ p.username }}</span>
+                        {% if p.is_staff or p.is_superuser %}<span class="chat-tag">Admin</span>{% endif %}
+                        {% if p.chat_state.is_banned %}<span class="chat-tag red">Blocked</span>{% endif %}
+                        {% if p.chat_state.is_muted %}<span class="chat-tag">Muted until {{ p.chat_state.muted_until|date:"M d, h:i A" }}</span>{% endif %}
+                    </div>
+                    <p class="text-xs text-mainmuted mt-0.5">{{ p.written }} message{{ p.written|pluralize }}</p>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        {% if not p.is_staff and not p.is_superuser %}
+                        <form method="POST" action="{% url 'manager:chat_ban_user' room.id p.id %}"{% if not p.chat_state.is_banned %} onsubmit="return confirm('Block this person? They will not be able to read or write in this chat.')"{% endif %}>{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button type="submit" class="chat-act{% if not p.chat_state.is_banned %} danger{% endif %}">{% if p.chat_state.is_banned %}Unblock{% else %}Block{% endif %}</button></form>
+                        {% if not p.chat_state.is_banned %}<form method="POST" action="{% url 'manager:chat_mute_user' room.id p.id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button type="submit" class="chat-act" title="Can read, can't write">{% if p.chat_state.is_muted %}Unmute{% else %}Mute 12 hours{% endif %}</button></form>{% endif %}
+                        {% endif %}
+                        {% if p.written %}<form method="POST" action="{% url 'manager:chat_delete_all_from' room.id p.id %}" onsubmit="return confirm('Delete every message this person wrote in this chat? This can\'t be undone.')">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}"><button type="submit" class="chat-act danger">Delete all messages</button></form>{% endif %}
+                    </div>
                 </div>
                 {% empty %}
-                <p class="text-xs text-mainmuted">No participants yet.</p>
+                <p class="text-xs text-mainmuted">Nobody is enrolled in this course yet.</p>
                 {% endfor %}
             </div>
-        </div>
+        </section>
 
-        <div class="glass-panel rounded-xl p-4">
-            <h3 class="text-sm text-white font-semibold mb-3">Moderation Logs</h3>
+        <section class="glass-panel rounded-xl p-4">
+            <h3 class="text-sm text-white font-semibold mb-3">History</h3>
             <div class="space-y-2 max-h-72 overflow-y-auto">
                 {% for log in logs %}
-                <div class="text-xs text-maintext border-b border-mainborder pb-2">
-                    <div class="text-white">{{ log.action }}</div>
-                    <div class="text-mainmuted">{{ log.created_at|date:"M d, H:i" }} by {{ log.actor.username|default:"system" }}</div>
+                <div class="text-xs border-b border-mainborder pb-2">
+                    <div class="text-white break-words">{{ log.action }}{% if log.target_user %} · @{{ log.target_user.username }}{% endif %}</div>
+                    <div class="text-mainmuted">{{ log.created_at|date:"M d, h:i A" }} by {{ log.actor.username|default:"system" }}</div>
                 </div>
                 {% empty %}
-                <p class="text-xs text-mainmuted">No logs yet.</p>
+                <p class="text-xs text-mainmuted">Nothing has been done here yet.</p>
                 {% endfor %}
             </div>
-        </div>
+        </section>
     </div>
 </div>
+
+<script>
+    document.getElementById('people-search').addEventListener('input', (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        document.querySelectorAll('.person').forEach((row) => {
+            row.style.display = row.firstElementChild.textContent.toLowerCase().includes(query) ? '' : 'none';
+        });
+    });
+</script>
+{% endwith %}
 {% endblock %}

@@ -57,12 +57,14 @@ urlpatterns = [
 
     # Chat management
     path('chat/', views.chat_management, name='chat_management'),
+    path('chat/course/<int:course_id>/', views.chat_open, name='chat_open'),
     path('chat/room/<int:room_id>/', views.chat_room_management, name='chat_room_management'),
     path('chat/message/<int:message_id>/delete/', views.chat_delete_message, name='chat_delete_message'),
     path('chat/message/<int:message_id>/pin/', views.chat_toggle_pin_message, name='chat_toggle_pin_message'),
     path('chat/message/<int:message_id>/announce/', views.chat_toggle_announcement, name='chat_toggle_announcement'),
-    path('chat/participant/<int:state_id>/mute/', views.chat_mute_user, name='chat_mute_user'),
-    path('chat/participant/<int:state_id>/ban/', views.chat_ban_user, name='chat_ban_user'),
+    path('chat/room/<int:room_id>/user/<int:user_id>/mute/', views.chat_mute_user, name='chat_mute_user'),
+    path('chat/room/<int:room_id>/user/<int:user_id>/ban/', views.chat_ban_user, name='chat_ban_user'),
+    path('chat/room/<int:room_id>/user/<int:user_id>/delete-messages/', views.chat_delete_all_from, name='chat_delete_all_from'),
     path('chat/room/<int:room_id>/toggle-lock/', views.chat_toggle_lock, name='chat_toggle_lock'),
     path('chat/room/<int:room_id>/toggle-readonly/', views.chat_toggle_readonly, name='chat_toggle_readonly'),
     path('chat/room/<int:room_id>/toggle-archive/', views.chat_toggle_archive, name='chat_toggle_archive'),
